@@ -18,6 +18,12 @@ const CRYSTAL_GOAL = 8;
 const CRYSTALS_ON_MAP = 6;
 const PLAYER_SPEED = 245;
 const DRONE_SPEED = 82;
+const MEMORY_PAIR_OPTIONS = [6, 8, 10];
+const MEMORY_OPTION_WIDTH = 108;
+const MEMORY_OPTION_GAP = 12;
+const MEMORY_OPTION_Y = 370;
+const MEMORY_OPTION_HEIGHT = 44;
+const ARCADE_LEADERBOARD_KEY = "koko-arcade-leaderboards-v1";
 const DASH_DURATION = 0.18;
 const DASH_COOLDOWN = 1.1;
 const DRONE_SPAWN_INTERVAL = 18;
@@ -44,6 +50,7 @@ const gameHub = document.querySelector("#game-hub");
 const gameView = document.querySelector("#game-view");
 const touchControls = document.querySelector("#touch-controls");
 const gameControls = document.querySelector("#game-controls");
+const arcadeLeaderboardButton = document.querySelector("#arcade-leaderboard-button");
 const pageTitle = document.querySelector("#page-title");
 const pageTagline = document.querySelector("#page-tagline");
 const activeGameTitle = document.querySelector("#active-game-title");
@@ -58,6 +65,13 @@ let arcadeBest = {
   lander: 0,
   memory: 0,
   snake: 0,
+};
+let arcadeLeaderboards = {
+  meteor: [],
+  blaster: [],
+  lander: [],
+  memory: [],
+  snake: [],
 };
 const stars = Array.from({ length: 100 }, () => ({
   x: Math.random() * WIDTH,
@@ -811,6 +825,49 @@ function readArcadeBest() {
   }
 }
 
+function readArcadeLeaderboards() {
+  try {
+    const raw = localStorage.getItem(ARCADE_LEADERBOARD_KEY);
+    if (raw === null) {
+      const migrated = { meteor: [], blaster: [], lander: [], memory: [], snake: [] };
+      for (const game of Object.keys(migrated)) {
+        if (arcadeBest[game] > 0) {
+          migrated[game].push({
+            score: arcadeBest[game],
+            detail: "Eerder persoonlijk record",
+          });
+        }
+      }
+      arcadeLeaderboards = migrated;
+      localStorage.setItem(ARCADE_LEADERBOARD_KEY, JSON.stringify(migrated));
+      return;
+    }
+    const saved = JSON.parse(raw);
+    const nextLeaderboards = {};
+    for (const game of Object.keys(arcadeLeaderboards)) {
+      const entries = saved[game] || [];
+      if (
+        !Array.isArray(entries)
+        || entries.length > LOCAL_LEADERBOARD_SIZE
+        || entries.some((entry) =>
+          !entry
+          || !Number.isInteger(entry.score)
+          || entry.score < 0
+          || typeof entry.detail !== "string"
+        )
+      ) {
+        throw new Error(`De ranglijst voor ${game} is ongeldig.`);
+      }
+      nextLeaderboards[game] = [...entries]
+        .sort((first, second) => second.score - first.score)
+        .slice(0, LOCAL_LEADERBOARD_SIZE);
+    }
+    arcadeLeaderboards = nextLeaderboards;
+  } catch (error) {
+    console.error("Arcade-ranglijsten konden niet worden gelezen.", error);
+  }
+}
+
 function saveArcadeBest() {
   if (!arcade || !["over", "won"].includes(arcade.screen)) {
     return;
@@ -827,6 +884,47 @@ function saveArcadeBest() {
   }
 }
 
+function recordArcadeScore() {
+  if (
+    !arcade
+    || arcade.resultRecorded
+    || !["over", "won"].includes(arcade.screen)
+  ) {
+    return;
+  }
+  arcade.resultRecorded = true;
+  const entry = {
+    score: getArcadeScore(),
+    detail: getArcadeScoreDetail(),
+  };
+  const scores = [...arcadeLeaderboards[arcade.type], entry]
+    .sort((first, second) => second.score - first.score)
+    .slice(0, LOCAL_LEADERBOARD_SIZE);
+  const nextLeaderboards = { ...arcadeLeaderboards, [arcade.type]: scores };
+  try {
+    localStorage.setItem(ARCADE_LEADERBOARD_KEY, JSON.stringify(nextLeaderboards));
+    arcadeLeaderboards = nextLeaderboards;
+  } catch (error) {
+    console.error("Arcade-score kon niet aan de ranglijst worden toegevoegd.", error);
+  }
+}
+
+function getArcadeScoreDetail() {
+  if (arcade.type === "memory") {
+    return `${arcade.memoryPairs} paren • ${arcade.moves} zetten`;
+  }
+  if (arcade.type === "snake") {
+    return `${arcade.collected} sterren`;
+  }
+  if (arcade.type === "meteor") {
+    return `${arcade.collected} sterren • ${Math.floor(arcade.elapsed)} sec`;
+  }
+  if (arcade.type === "lander") {
+    return arcade.screen === "won" ? "Veilige landing" : "Landing mislukt";
+  }
+  return `${arcade.lives} levens over`;
+}
+
 function getArcadeScore() {
   if (!arcade) {
     return 0;
@@ -837,7 +935,7 @@ function getArcadeScore() {
   return arcade.score;
 }
 
-function makeArcadeGame(type) {
+function makeArcadeGame(type, memoryPairs = 6) {
   const game = {
     type,
     screen: "ready",
@@ -863,17 +961,8 @@ function makeArcadeGame(type) {
     game.velocity = [0, 0];
     game.fuel = 100;
   } else if (type === "memory") {
-    const symbols = ["★", "☾", "✦", "◇", "♧", "☄"];
-    const cards = [...symbols, ...symbols].map((symbol) => ({
-      symbol,
-      revealed: false,
-      matched: false,
-    }));
-    for (let index = cards.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(Math.random() * (index + 1));
-      [cards[index], cards[swapIndex]] = [cards[swapIndex], cards[index]];
-    }
-    game.cards = cards;
+    game.memoryPairs = MEMORY_PAIR_OPTIONS.includes(memoryPairs) ? memoryPairs : 6;
+    game.cards = createMemoryCards(game.memoryPairs);
     game.flipped = [];
     game.flipTime = 0;
     game.moves = 0;
@@ -883,9 +972,19 @@ function makeArcadeGame(type) {
     game.snakeDirection = [1, 0];
     game.snakeStepTime = 0;
     game.food = spawnSnakeFood(game.snake);
-    game.targetStars = 15;
   }
   return game;
+}
+
+function createMemoryCards(pairCount) {
+  const symbols = ["★", "☾", "✦", "◇", "♧", "☄", "✺", "◉", "♢", "✚"];
+  const cards = [...symbols.slice(0, pairCount), ...symbols.slice(0, pairCount)]
+    .map((symbol) => ({ symbol, revealed: false, matched: false }));
+  for (let index = cards.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [cards[index], cards[swapIndex]] = [cards[swapIndex], cards[index]];
+  }
+  return cards;
 }
 
 function createSnake() {
@@ -916,23 +1015,21 @@ function spawnSnakeFood(snake) {
 }
 
 function revealMemoryCard(x, y) {
-  const cardWidth = 100;
-  const cardHeight = 100;
-  const gap = 14;
-  const left = (WIDTH - cardWidth * 4 - gap * 3) / 2;
-  const top = 160;
-  const column = Math.floor((x - left) / (cardWidth + gap));
-  const row = Math.floor((y - top) / (cardHeight + gap));
+  const layout = memoryBoardLayout();
+  const column = Math.floor((x - layout.left) / (layout.cardSize + layout.gap));
+  const row = Math.floor((y - layout.top) / (layout.cardSize + layout.gap));
+  const cellX = x - layout.left - column * (layout.cardSize + layout.gap);
+  const cellY = y - layout.top - row * (layout.cardSize + layout.gap);
   if (
-    column < 0 || column >= 4
-    || row < 0 || row >= 3
-    || x - left - column * (cardWidth + gap) > cardWidth
-    || y - top - row * (cardHeight + gap) > cardHeight
+    column < 0 || column >= layout.columns
+    || row < 0 || row >= layout.rows
+    || cellX > layout.cardSize
+    || cellY > layout.cardSize
     || arcade.flipped.length >= 2
   ) {
     return;
   }
-  const index = row * 4 + column;
+  const index = row * layout.columns + column;
   const card = arcade.cards[index];
   if (!card || card.revealed || card.matched) {
     return;
@@ -955,6 +1052,38 @@ function revealMemoryCard(x, y) {
   }
 }
 
+function memoryBoardLayout() {
+  const columns = 4;
+  const rows = Math.ceil(arcade.cards.length / columns);
+  const cardSize = rows >= 5 ? 72 : rows === 4 ? 84 : 100;
+  const gap = rows >= 5 ? 10 : rows === 4 ? 12 : 14;
+  const boardWidth = columns * cardSize + (columns - 1) * gap;
+  const boardHeight = rows * cardSize + (rows - 1) * gap;
+  return {
+    columns,
+    rows,
+    cardSize,
+    gap,
+    left: (WIDTH - boardWidth) / 2,
+    top: FIELD_TOP + (HEIGHT - FIELD_TOP - boardHeight) / 2,
+  };
+}
+
+function memoryPairOptionAt(x, y, optionY = MEMORY_OPTION_Y) {
+  const left = (WIDTH - MEMORY_OPTION_WIDTH * MEMORY_PAIR_OPTIONS.length
+    - MEMORY_OPTION_GAP * (MEMORY_PAIR_OPTIONS.length - 1)) / 2;
+  const index = Math.floor((x - left) / (MEMORY_OPTION_WIDTH + MEMORY_OPTION_GAP));
+  const optionX = left + index * (MEMORY_OPTION_WIDTH + MEMORY_OPTION_GAP);
+  if (
+    y < optionY || y > optionY + MEMORY_OPTION_HEIGHT
+    || index < 0 || index >= MEMORY_PAIR_OPTIONS.length
+    || x < optionX || x > optionX + MEMORY_OPTION_WIDTH
+  ) {
+    return null;
+  }
+  return MEMORY_PAIR_OPTIONS[index];
+}
+
 function selectGame(type) {
   const info = GAME_INFO[type];
   if (!info) {
@@ -966,7 +1095,7 @@ function selectGame(type) {
   gameView.hidden = false;
   touchControls.hidden = false;
   gameControls.hidden = false;
-  gameControls.textContent = info.controls;
+  gameControls.textContent = `${info.controls} • L = lokale top 10`;
   pageTitle.textContent = "KoKo";
   pageTagline.textContent = info.tagline;
   activeGameTitle.textContent = info.title;
@@ -991,6 +1120,7 @@ function selectGame(type) {
   }
   resizeGameCanvas();
   canvas.focus();
+  syncArcadeLeaderboardButton();
 }
 
 function returnToHub() {
@@ -1008,11 +1138,38 @@ function returnToHub() {
   pageTagline.textContent = "Kies een spel en duik meteen in het avontuur.";
   document.title = "KoKo — Spellen voor tussendoor";
   clearMovementInput();
+  syncArcadeLeaderboardButton();
   resizeGameCanvas();
   const gameButton = document.querySelector(`[data-game="${returnTarget}"]`);
   if (gameButton) {
     gameButton.focus();
   }
+}
+
+function syncArcadeLeaderboardButton() {
+  const isArcadeGame = Boolean(activeGame && activeGame !== "courier" && arcade);
+  const isLeaderboardOpen = Boolean(arcade && arcade.screen === "leaderboard");
+  arcadeLeaderboardButton.hidden = !isArcadeGame;
+  arcadeLeaderboardButton.textContent = isLeaderboardOpen ? "TERUG" : "TOP 10";
+  arcadeLeaderboardButton.setAttribute("aria-expanded", String(isLeaderboardOpen));
+  arcadeLeaderboardButton.setAttribute(
+    "aria-label",
+    isLeaderboardOpen ? "Terug naar het spel" : "Bekijk de lokale top 10",
+  );
+}
+
+function toggleArcadeLeaderboard() {
+  if (!arcade || activeGame === "courier") {
+    return;
+  }
+  if (arcade.screen === "leaderboard") {
+    arcade.screen = arcade.leaderboardReturnScreen || "ready";
+  } else {
+    arcade.leaderboardReturnScreen = arcade.screen;
+    arcade.screen = "leaderboard";
+    clearMovementInput();
+  }
+  syncArcadeLeaderboardButton();
 }
 
 function startArcadeGame() {
@@ -1024,6 +1181,13 @@ function startArcadeGame() {
     arcade.player = [WIDTH / 2, FIELD_TOP + 82];
     arcade.velocity = [0, 0];
     arcade.fuel = 100;
+  } else if (arcade.type === "memory") {
+    arcade.cards = createMemoryCards(arcade.memoryPairs);
+    arcade.flipped = [];
+    arcade.flipTime = 0;
+    arcade.moves = 0;
+    arcade.matchedPairs = 0;
+    arcade.score = 0;
   } else if (arcade.type === "snake") {
     arcade.snake = createSnake();
     arcade.snakeDirection = [1, 0];
@@ -1032,14 +1196,18 @@ function startArcadeGame() {
     arcade.score = 0;
     arcade.food = spawnSnakeFood(arcade.snake);
   }
+  arcade.resultRecorded = false;
   arcade.screen = "playing";
   clearMovementInput();
+  syncArcadeLeaderboardButton();
 }
 
 function finishArcadeGame(screen) {
   arcade.screen = screen;
   saveArcadeBest();
+  recordArcadeScore();
   clearMovementInput();
+  syncArcadeLeaderboardButton();
 }
 
 function updateArcade(dt) {
@@ -1063,10 +1231,10 @@ function updateArcade(dt) {
       });
       arcade.flipped = [];
     }
-    if (arcade.matchedPairs === 6) {
+    if (arcade.matchedPairs === arcade.memoryPairs) {
       arcade.score = Math.max(
         100,
-        1200 - arcade.moves * 45 - Math.floor(arcade.elapsed * 5),
+        arcade.memoryPairs * 200 - arcade.moves * 45 - Math.floor(arcade.elapsed * 5),
       );
       finishArcadeGame("won");
     }
@@ -1146,10 +1314,6 @@ function updateArcade(dt) {
         arcade.collected += 1;
         arcade.score += 100;
         arcade.food = spawnSnakeFood(arcade.snake);
-        if (arcade.collected >= arcade.targetStars) {
-          finishArcadeGame("won");
-          return;
-        }
       } else {
         arcade.snake.pop();
       }
@@ -1439,8 +1603,24 @@ function onKeyDown(event) {
     event.preventDefault();
   }
   if (activeGame && activeGame !== "courier") {
+    if (arcade.screen === "leaderboard") {
+      if (key === "escape") {
+        returnToHub();
+      } else if (["enter", "l"].includes(key)) {
+        toggleArcadeLeaderboard();
+      }
+      return;
+    }
     if (key === "escape" || key === "m") {
       returnToHub();
+    } else if (key === "l") {
+      toggleArcadeLeaderboard();
+    } else if (
+      arcade.type === "memory"
+      && ["ready", "won"].includes(arcade.screen)
+      && ["6", "8", "0"].includes(key)
+    ) {
+      arcade = makeArcadeGame("memory", key === "0" ? 10 : Number(key));
     } else if (key === "p" && arcade.screen === "playing") {
       arcade.screen = "paused";
       clearMovementInput();
@@ -1451,7 +1631,7 @@ function onKeyDown(event) {
       if (arcade.screen === "ready") {
         startArcadeGame();
       } else if (arcade.screen === "over" || arcade.screen === "won") {
-        arcade = makeArcadeGame(activeGame);
+        arcade = makeArcadeGame(activeGame, arcade.memoryPairs);
         startArcadeGame();
       }
     } else if (arcade.screen === "playing") {
@@ -1574,6 +1754,17 @@ function onCanvasClick(event) {
     const playButtonClicked = x >= buttonLeft
       && x <= buttonLeft + MENU_BUTTON_WIDTH
       && y >= 430 && y <= 476;
+    if (
+      arcade.type === "memory"
+      && ["ready", "won"].includes(arcade.screen)
+    ) {
+      const optionY = arcade.screen === "ready" ? MEMORY_OPTION_Y : 500;
+      const selectedPairs = memoryPairOptionAt(x, y, optionY);
+      if (selectedPairs !== null && selectedPairs !== arcade.memoryPairs) {
+        arcade = makeArcadeGame("memory", selectedPairs);
+        return;
+      }
+    }
     if (arcade.type === "memory" && arcade.screen === "playing") {
       revealMemoryCard(x, y);
       return;
@@ -1582,7 +1773,7 @@ function onCanvasClick(event) {
       if (arcade.screen === "ready") {
         startArcadeGame();
       } else if (["over", "won"].includes(arcade.screen)) {
-        arcade = makeArcadeGame(activeGame);
+        arcade = makeArcadeGame(activeGame, arcade.memoryPairs);
         startArcadeGame();
       } else if (arcade.screen === "paused") {
         arcade.screen = "playing";
@@ -2275,52 +2466,60 @@ function drawLanderScene() {
 }
 
 function drawMemoryBoard() {
-  const cardWidth = 100;
-  const cardHeight = 100;
-  const gap = 14;
-  const left = (WIDTH - cardWidth * 4 - gap * 3) / 2;
-  const top = 160;
+  const layout = memoryBoardLayout();
   arcade.cards.forEach((card, index) => {
-    const column = index % 4;
-    const row = Math.floor(index / 4);
-    const x = left + column * (cardWidth + gap);
-    const y = top + row * (cardHeight + gap);
+    const column = index % layout.columns;
+    const row = Math.floor(index / layout.columns);
+    const x = layout.left + column * (layout.cardSize + layout.gap);
+    const y = layout.top + row * (layout.cardSize + layout.gap);
     const revealed = card.revealed || card.matched;
     roundedRect(
       x,
       y,
-      cardWidth,
-      cardHeight,
-      12,
+      layout.cardSize,
+      layout.cardSize,
+      10,
       card.matched ? "#17463f" : revealed ? "#29264d" : "#172239",
       card.matched ? "#75e6d1" : revealed ? "#c8a9ff" : "#526481",
     );
     drawText(
       revealed ? card.symbol : "✧",
-      x + cardWidth / 2,
-      y + cardHeight / 2,
-      revealed ? 34 : 29,
+      x + layout.cardSize / 2,
+      y + layout.cardSize / 2,
+      revealed ? Math.round(layout.cardSize * 0.34) : Math.round(layout.cardSize * 0.29),
       card.matched ? "#a8fff0" : revealed ? "#e5d4ff" : "#8293bd",
       "700",
     );
   });
 }
 
+function drawMemoryPairOptions(optionY = MEMORY_OPTION_Y) {
+  const left = (WIDTH - MEMORY_OPTION_WIDTH * MEMORY_PAIR_OPTIONS.length
+    - MEMORY_OPTION_GAP * (MEMORY_PAIR_OPTIONS.length - 1)) / 2;
+  MEMORY_PAIR_OPTIONS.forEach((pairCount, index) => {
+    const active = pairCount === arcade.memoryPairs;
+    const x = left + index * (MEMORY_OPTION_WIDTH + MEMORY_OPTION_GAP);
+    roundedRect(
+      x,
+      optionY,
+      MEMORY_OPTION_WIDTH,
+      MEMORY_OPTION_HEIGHT,
+      8,
+      active ? "#173c48" : "#151f36",
+      active ? "#75e6d1" : "#39445f",
+    );
+    drawText(
+      `${pairCount} PAREN`,
+      x + MEMORY_OPTION_WIDTH / 2,
+      optionY + MEMORY_OPTION_HEIGHT / 2,
+      12,
+      active ? "#75e6d1" : "#edf0fa",
+      "700",
+    );
+  });
+}
+
 function drawSnakeScene() {
-  context.strokeStyle = "#8293bd18";
-  context.lineWidth = 1;
-  for (let x = 20; x < WIDTH; x += 40) {
-    context.beginPath();
-    context.moveTo(x, FIELD_TOP);
-    context.lineTo(x, HEIGHT);
-    context.stroke();
-  }
-  for (let y = FIELD_TOP + 20; y < HEIGHT; y += 40) {
-    context.beginPath();
-    context.moveTo(0, y);
-    context.lineTo(WIDTH, y);
-    context.stroke();
-  }
   drawCrystal(arcade.food.x, arcade.food.y);
   arcade.snake.forEach((segment, index) => {
     roundedRect(
@@ -2340,9 +2539,56 @@ function drawSnakeScene() {
   });
 }
 
+function drawArcadeLeaderboard() {
+  context.fillStyle = "#050914ef";
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+  drawText("LOKALE TOP 10", WIDTH / 2, 94, 28, "#75e6d1", "700");
+  drawText(
+    `${GAME_INFO[arcade.type].title} • alleen op dit apparaat`,
+    WIDTH / 2,
+    130,
+    13,
+    "#aab5d0",
+  );
+  const entries = arcadeLeaderboards[arcade.type];
+  const left = (WIDTH - MENU_BUTTON_WIDTH) / 2;
+  const right = left + MENU_BUTTON_WIDTH;
+  drawText("RANG  •  RESULTAAT", left + 10, 174, 10, "#aab5d0", "700", "left");
+  drawText("SCORE", right - 10, 174, 10, "#aab5d0", "700", "right");
+  if (entries.length === 0) {
+    drawText("Speel een ronde om je eerste score te zetten.", WIDTH / 2, 330, 14, "#edf0fa");
+  } else {
+    entries.forEach((entry, index) => {
+      const y = 202 + index * 29;
+      roundedRect(left, y - 12, MENU_BUTTON_WIDTH, 25, 5, "#10182b", "#293653");
+      drawText(
+        `${String(index + 1).padStart(2, "0")}  •  ${entry.detail}`,
+        left + 10,
+        y,
+        10,
+        index === 0 ? "#f2d47b" : "#edf0fa",
+        "700",
+        "left",
+      );
+      drawText(String(entry.score), right - 10, y, 11, "#75e6d1", "700", "right");
+    });
+  }
+  drawText(
+    "TOP 10 / TERUG om verder te spelen • ESC naar de spellenhal",
+    WIDTH / 2,
+    530,
+    11,
+    "#73809d",
+  );
+}
+
 function drawArcadeGame() {
   drawStars();
   if (!arcade) {
+    return;
+  }
+  if (arcade.screen === "leaderboard") {
+    drawArcadeLeaderboard();
     return;
   }
   const isMeteor = arcade.type === "meteor";
@@ -2391,10 +2637,17 @@ function drawArcadeGame() {
     );
   } else if (isMemory) {
     drawText(`ZETTEN  ${arcade.moves}`, WIDTH / 2, 30, 12, "#f3f5ff", "700");
-    drawText(`PAREN  ${arcade.matchedPairs} / 6`, WIDTH / 2, 62, 10, accent, "700");
+    drawText(
+      `PAREN  ${arcade.matchedPairs} / ${arcade.memoryPairs}`,
+      WIDTH / 2,
+      62,
+      10,
+      accent,
+      "700",
+    );
     drawText(`BEST  ${arcadeBest.memory}`, WIDTH - 25, 62, 10, "#aab5d0", "700", "right");
   } else if (isSnake) {
-    drawText(`STOF  ${arcade.collected} / ${arcade.targetStars}`, WIDTH / 2, 30, 12, "#f2d47b", "700");
+    drawText(`STOF  ${arcade.collected}`, WIDTH / 2, 30, 12, "#f2d47b", "700");
     drawText(`BEST  ${arcadeBest.snake}`, WIDTH / 2, 62, 10, "#aab5d0", "700");
   }
 
@@ -2477,10 +2730,13 @@ function drawArcadeGame() {
       meteor: `Ontwijk 45 seconden • pak sterren voor extra punten\nWASD / pijltjes bewegen • SPATIE geeft een korte boost\nPersoonlijk record: ${arcadeBest.meteor}`,
       blaster: `Beweeg met ← → of A / D • houd SPATIE ingedrukt om te vuren\nRaak drones voor 100 punten • laat er geen drie ontsnappen\nPersoonlijk record: ${arcadeBest.blaster}`,
       lander: `← → sturen • houd ↑ of SPATIE vast voor stuwkracht\nLand zacht en recht op het verlichte platform\nPersoonlijk record: ${arcadeBest.lander}`,
-      memory: `Draai twee kaarten om en vind de zes sterrenparen\nOnthoud de symbolen • minder zetten leveren meer punten op\nPersoonlijk record: ${arcadeBest.memory}`,
-      snake: `Stuur met WASD / pijltjes of de joystick\nVerzamel 15 sterren • raak de rand of je staart niet\nPersoonlijk record: ${arcadeBest.snake}`,
+      memory: `Kies 6, 8 of 10 paren • toetsen 6 / 8 / 0\nMinder zetten leveren meer punten op • L opent de top 10`,
+      snake: `Verzamel sterren zolang je kunt\nRaak de rand of je staart niet • L opent de top 10`,
     };
     drawOverlay(GAME_INFO[arcade.type].title.toUpperCase(), instructions[arcade.type]);
+    if (isMemory) {
+      drawMemoryPairOptions();
+    }
     drawButton(430, "START SPEL  (ENTER)");
   } else if (arcade.screen === "paused") {
     drawOverlay("PAUZE", "P • verder spelen\nESC • terug naar alle spellen");
@@ -2490,14 +2746,18 @@ function drawArcadeGame() {
       blaster: ["DRONES VERSLAGEN!", "EINDE SPEL"],
       lander: ["VEILIG GELAND!", "LANDER NEERGESTORT"],
       memory: ["ALLE PAREN GEVONDEN!", "RUIMTEKAART COMPLEET"],
-      snake: ["STERRENROUTE VOLTOOID!", "SLANG BOTST"],
     };
     const didWin = arcade.screen === "won";
     drawOverlay(
-      results[arcade.type][didWin ? 0 : 1],
-      `${isMemory ? `Zetten ${arcade.moves} • ` : ""}Score ${getArcadeScore()} • Record ${arcadeBest[arcade.type]}\nENTER • opnieuw spelen`,
+      isSnake ? "SLANG BOTST" : results[arcade.type][didWin ? 0 : 1],
+      isMemory
+        ? `Zetten ${arcade.moves} • Score ${getArcadeScore()} • Record ${arcadeBest.memory}\nKies 6, 8 of 10 paren voor je volgende ronde`
+        : `Score ${getArcadeScore()} • Record ${arcadeBest[arcade.type]}\nENTER • opnieuw spelen`,
     );
     drawButton(430, "OPNIEUW SPELEN  (ENTER)");
+    if (isMemory) {
+      drawMemoryPairOptions(500);
+    }
   }
 }
 
@@ -2628,6 +2888,7 @@ nextLevelButton.addEventListener("click", () => {
 readSaveSlots();
 readLocalScores();
 readArcadeBest();
+readArcadeLeaderboards();
 resizeGameCanvas();
 requestAnimationFrame(frame);
 
@@ -2635,6 +2896,7 @@ document.querySelectorAll("[data-game]").forEach((button) => {
   button.addEventListener("click", () => selectGame(button.dataset.game));
 });
 document.querySelector("#back-to-hub").addEventListener("click", returnToHub);
+arcadeLeaderboardButton.addEventListener("click", toggleArcadeLeaderboard);
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

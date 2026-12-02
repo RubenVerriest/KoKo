@@ -11,10 +11,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="KoKo">
     <title>KoKo — Spellen voor tussendoor</title>
-    <link rel="manifest" href="manifest.json?v=13">
+    <link rel="manifest" href="manifest.json?v=16">
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="stylesheet" href="styles.css?v=13">
+    <link rel="stylesheet" href="styles.css?v=16">
   </head>
   <body>
     <main class="site">
@@ -102,8 +102,8 @@
             <div class="card-copy">
               <p class="card-kicker">RUIMTE • GEHEUGEN</p>
               <h3>Sterrengeheugen</h3>
-              <p>Vind de zes paren tussen de sterren en versla je eigen record.</p>
-              <div class="card-meta"><span>6 paren</span><span>Elke zet telt</span></div>
+              <p>Kies 6, 8 of 10 paren en verbeter je eigen record.</p>
+              <div class="card-meta"><span>6, 8 of 10 paren</span><span>Elke zet telt</span></div>
               <button class="play-button" type="button" data-game="memory">
                 SPEEL STERRENGEHEUGEN <span aria-hidden="true">→</span>
               </button>
@@ -133,7 +133,15 @@
         <div class="game-toolbar">
           <button type="button" id="back-to-hub" class="back-button">← <span>ALLE SPELLEN</span></button>
           <p id="active-game-title">Kosmische Koerier</p>
-          <span class="toolbar-hint">ESC • spellenhub</span>
+          <button
+            type="button"
+            id="arcade-leaderboard-button"
+            class="back-button leaderboard-button"
+            aria-expanded="false"
+            hidden
+          >
+            TOP 10
+          </button>
         </div>
         <div class="game-shell">
           <canvas id="game" width="900" height="620" tabindex="0" aria-label="Spelgebied">
@@ -178,6 +186,6 @@
         <p>Een klein, onafhankelijk spelproject. <a href="privacy.html">Privacy en cookies</a></p>
       </footer>
     </main>
-    <script src="game.js?v=13"></script>
+    <script src="game.js?v=16"></script>
   </body>
 </html>

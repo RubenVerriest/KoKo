@@ -27,15 +27,15 @@ KoKo is een kleine spellenhal met zes gratis browsergames. De website is ook als
 - **Meteorenstorm** — ontwijk 45 seconden lang vallende meteoren, verzamel sterren en gebruik je boost op het juiste moment.
 - **Sterrenblaster** — beweeg en schiet drones uit de lucht voordat ze ontsnappen. Hoe langer je overleeft, hoe sneller de aanval.
 - **Maanlander** — gebruik beperkte stuwkracht om veilig en zacht op het maanplatform te landen.
-- **Sterrengeheugen** — vind zes paren sterrenkaarten in zo weinig mogelijk zetten.
-- **Kosmische Slang** — verzamel sterrenstof, groei en vermijd de rand en je eigen staart.
+- **Sterrengeheugen** — kies 6, 8 of 10 paren sterrenkaarten en vind ze in zo weinig mogelijk zetten.
+- **Kosmische Slang** — verzamel eindeloos sterrenstof, groei en vermijd de rand en je eigen staart.
 
 ### Functies
 
 - Overzichtelijke spelkeuze met aparte spelkaarten en directe startknoppen.
 - Alle spellen werken met toetsenbord; op telefoons zijn joystick en actieknoppen beschikbaar.
 - Kosmische Koerier heeft drie lokale opslagplaatsen en een lokale top 10.
-- Alle arcadegames bewaren persoonlijke records op het huidige apparaat.
+- Alle andere spellen bewaren een lokale top 10 en persoonlijk record per spel.
 - Installeerbare PWA met offline terugval via een service worker.
 
 Opslagen, topscores en records worden alleen op het huidige apparaat bewaard. Scores worden niet online gedeeld.
@@ -49,8 +49,9 @@ Opslagen, topscores en records worden alleen op het huidige apparaat bewaard. Sc
 | Meteorenstorm bewegen / boosten | `WASD` of pijltjestoetsen / `Spatie` | Joystick / **BOOST** |
 | Sterrenblaster bewegen / schieten | `A` / `D` of `←` / `→`; `Spatie` om te schieten | Joystick / **VUUR** |
 | Maanlander sturen / stuwen | `←` / `→`; `↑` of `Spatie` voor stuwkracht | Joystick / **STUW** |
-| Sterrengeheugen | Klik twee kaarten aan | Tik twee kaarten aan |
+| Sterrengeheugen | Kies 6, 8 of 10 paren en klik twee kaarten aan | Kies 6, 8 of 10 paren en tik twee kaarten aan |
 | Kosmische Slang sturen | `WASD` of pijltjestoetsen | Joystick |
+| Arcade-top 10 bekijken | `L` of de **TOP 10**-knop | Tik op **TOP 10** |
 | Pauzeren / doorgaan | `P` | **PAUZE** |
 | Terug naar alle spellen | `Esc` | **ALLE SPELLEN** |
 | Koerier opslaan | `S` vanuit pauze | **OPSLAAN** |
@@ -110,7 +111,7 @@ KoKo/
 ├── README.md
 └── web/
     ├── index.html             # Gamepagina
-    ├── game.js                # Spellenhub, gameplay, bediening en lokale records
+    ├── game.js                # Gameplay, bediening, lokale records en top 10-ranglijsten
     ├── styles.css             # Hub en responsieve desktop-/mobiele layouts
     ├── manifest.json          # Naam, startpagina en PWA-weergave
     ├── service-worker.js      # Offline app-shell en netwerkterugval

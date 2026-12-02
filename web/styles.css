@@ -488,10 +488,8 @@ body.is-game .site-header {
   color: #edf0fa;
 }
 
-.toolbar-hint {
+.leaderboard-button {
   justify-self: end;
-  color: #73809d;
-  font-size: 0.75rem;
 }
 
 .game-controls {
@@ -743,9 +741,6 @@ kbd {
     font-size: 0.78rem;
   }
 
-  .toolbar-hint {
-    font-size: 0.65rem;
-  }
 }
 
 @media (orientation: landscape) and (any-pointer: coarse),
@@ -785,8 +780,7 @@ kbd {
     pointer-events: auto;
   }
 
-  body.is-game .game-toolbar > p,
-  body.is-game .toolbar-hint {
+  body.is-game .game-toolbar > p {
     display: none;
   }
 
