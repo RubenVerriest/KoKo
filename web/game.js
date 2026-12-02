@@ -40,9 +40,19 @@ const dashButton = document.querySelector(".dash-button");
 const pauseButton = document.querySelector("#pause-button");
 const saveButton = document.querySelector("#save-button");
 const nextLevelButton = document.querySelector("#next-level-button");
+const gameHub = document.querySelector("#game-hub");
+const gameView = document.querySelector("#game-view");
+const touchControls = document.querySelector("#touch-controls");
+const gameControls = document.querySelector("#game-controls");
+const pageTitle = document.querySelector("#page-title");
+const pageTagline = document.querySelector("#page-tagline");
+const activeGameTitle = document.querySelector("#active-game-title");
 const pressedKeys = new Set();
 let joystickPointerId = null;
 let joystickInput = { x: 0, y: 0 };
+let activeGame = null;
+let arcade = null;
+let arcadeBest = { meteor: 0, blaster: 0 };
 const stars = Array.from({ length: 100 }, () => ({
   x: Math.random() * WIDTH,
   y: FIELD_TOP + Math.random() * (HEIGHT - FIELD_TOP),
@@ -749,6 +759,282 @@ class GameState {
 let state = new GameState();
 state.screen = "menu";
 
+const GAME_INFO = {
+  courier: {
+    title: "Kosmische Koerier",
+    tagline: "Verzamel sterrenkristallen. Ontwijk drones. Vind de portal.",
+    controls: "WASD / pijltjes bewegen • SPATIE dash • P pauze",
+  },
+  meteor: {
+    title: "Meteorenstorm",
+    tagline: "Overleef de storm en verzamel sterren.",
+    controls: "WASD / pijltjes of joystick bewegen • SPATIE boost • P pauze",
+  },
+  blaster: {
+    title: "Sterrenblaster",
+    tagline: "Ruim de drones op voordat ze je bereiken.",
+    controls: "← → / A D bewegen • SPATIE schieten • P pauze",
+  },
+};
+
+function readArcadeBest() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("koko-arcade-records") || "{}");
+    for (const game of ["meteor", "blaster"]) {
+      if (Number.isInteger(saved[game]) && saved[game] >= 0) {
+        arcadeBest[game] = saved[game];
+      }
+    }
+  } catch (error) {
+    console.error("Arcade-records konden niet worden gelezen.", error);
+  }
+}
+
+function saveArcadeBest() {
+  if (!arcade || !["over", "won"].includes(arcade.screen)) {
+    return;
+  }
+  const score = getArcadeScore();
+  if (score <= arcadeBest[arcade.type]) {
+    return;
+  }
+  arcadeBest[arcade.type] = score;
+  try {
+    localStorage.setItem("koko-arcade-records", JSON.stringify(arcadeBest));
+  } catch (error) {
+    console.error("Arcade-record kon niet worden opgeslagen.", error);
+  }
+}
+
+function getArcadeScore() {
+  if (!arcade) {
+    return 0;
+  }
+  return arcade.type === "meteor"
+    ? arcade.collected * 100 + Math.floor(arcade.elapsed * 20)
+    : arcade.score;
+}
+
+function makeArcadeGame(type) {
+  return {
+    type,
+    screen: "ready",
+    elapsed: 0,
+    score: 0,
+    collected: 0,
+    lives: 3,
+    player: [WIDTH / 2, type === "meteor" ? HEIGHT - 72 : HEIGHT - 54],
+    invulnerable: 0,
+    boostTime: 0,
+    boostCooldown: 0,
+    meteorSpawn: 0.4,
+    starSpawn: 1.2,
+    enemySpawn: 0.8,
+    shotCooldown: 0,
+    rocks: [],
+    stars: [],
+    enemies: [],
+    shots: [],
+  };
+}
+
+function selectGame(type) {
+  const info = GAME_INFO[type];
+  if (!info) {
+    return;
+  }
+  activeGame = type;
+  document.body.classList.add("is-game");
+  gameHub.hidden = true;
+  gameView.hidden = false;
+  touchControls.hidden = false;
+  gameControls.hidden = false;
+  gameControls.textContent = info.controls;
+  pageTitle.textContent = "KoKo";
+  pageTagline.textContent = info.tagline;
+  activeGameTitle.textContent = info.title;
+  document.title = `${info.title} — KoKo`;
+  saveButton.hidden = type !== "courier";
+  state.screen = "menu";
+  clearMovementInput();
+  if (type !== "courier") {
+    arcade = makeArcadeGame(type);
+    dashButton.textContent = type === "meteor" ? "BOOST" : "VUUR";
+  } else {
+    arcade = null;
+    dashButton.textContent = "DASH";
+  }
+  resizeGameCanvas();
+}
+
+function returnToHub() {
+  activeGame = null;
+  arcade = null;
+  state.screen = "menu";
+  document.body.classList.remove("is-game");
+  gameHub.hidden = false;
+  gameView.hidden = true;
+  touchControls.hidden = true;
+  gameControls.hidden = true;
+  pageTitle.textContent = "KoKo";
+  pageTagline.textContent = "Kies een spel en duik meteen in het avontuur.";
+  document.title = "KoKo — Spellen voor tussendoor";
+  clearMovementInput();
+  resizeGameCanvas();
+}
+
+function startArcadeGame() {
+  if (arcade.type === "meteor") {
+    arcade.player = [WIDTH / 2, HEIGHT - 72];
+  } else {
+    arcade.player = [WIDTH / 2, HEIGHT - 54];
+  }
+  arcade.screen = "playing";
+  clearMovementInput();
+}
+
+function finishArcadeGame(screen) {
+  arcade.screen = screen;
+  saveArcadeBest();
+  clearMovementInput();
+}
+
+function updateArcade(dt) {
+  if (!arcade || arcade.screen !== "playing") {
+    return;
+  }
+  arcade.elapsed += dt;
+  arcade.invulnerable = Math.max(0, arcade.invulnerable - dt);
+  let dx = Number(pressedKeys.has("right")) - Number(pressedKeys.has("left"));
+  let dy = Number(pressedKeys.has("down")) - Number(pressedKeys.has("up"));
+  if (Math.hypot(joystickInput.x, joystickInput.y) > 0) {
+    dx = joystickInput.x;
+    dy = joystickInput.y;
+  }
+
+  if (arcade.type === "meteor") {
+    arcade.boostTime = Math.max(0, arcade.boostTime - dt);
+    arcade.boostCooldown = Math.max(0, arcade.boostCooldown - dt);
+    if (pressedKeys.has("dash") && arcade.boostCooldown === 0) {
+      arcade.boostTime = 0.8;
+      arcade.boostCooldown = 3;
+    }
+    const magnitude = Math.hypot(dx, dy);
+    if (magnitude > 0) {
+      const speed = arcade.boostTime > 0 ? 430 : 290;
+      arcade.player[0] += dx / magnitude * speed * dt;
+      arcade.player[1] += dy / magnitude * speed * dt;
+    }
+    arcade.player[0] = Math.max(28, Math.min(WIDTH - 28, arcade.player[0]));
+    arcade.player[1] = Math.max(FIELD_TOP + 32, Math.min(HEIGHT - 34, arcade.player[1]));
+    arcade.meteorSpawn -= dt;
+    arcade.starSpawn -= dt;
+    if (arcade.meteorSpawn <= 0) {
+      arcade.rocks.push({
+        x: 25 + Math.random() * (WIDTH - 50),
+        y: FIELD_TOP - 24,
+        radius: 12 + Math.random() * 13,
+        speed: 170 + Math.random() * 120 + arcade.elapsed * 2.2,
+        drift: (Math.random() - 0.5) * 55,
+      });
+      arcade.meteorSpawn = Math.max(0.28, 0.8 - arcade.elapsed * 0.008)
+        + Math.random() * 0.3;
+    }
+    if (arcade.starSpawn <= 0) {
+      arcade.stars.push({
+        x: 32 + Math.random() * (WIDTH - 64),
+        y: FIELD_TOP - 12,
+        speed: 125 + Math.random() * 65,
+      });
+      arcade.starSpawn = 1.15 + Math.random() * 0.65;
+    }
+    for (const rock of arcade.rocks) {
+      rock.x += rock.drift * dt;
+      rock.y += rock.speed * dt;
+      if (
+        arcade.invulnerable === 0
+        && distance(arcade.player[0], arcade.player[1], rock.x, rock.y)
+          < rock.radius + 17
+      ) {
+        arcade.lives -= 1;
+        arcade.invulnerable = 1;
+        rock.y = HEIGHT + 100;
+      }
+    }
+    for (const star of arcade.stars) {
+      star.y += star.speed * dt;
+      if (distance(...arcade.player, star.x, star.y) < 27) {
+        arcade.collected += 1;
+        star.y = HEIGHT + 100;
+      }
+    }
+    arcade.rocks = arcade.rocks.filter((rock) => rock.y < HEIGHT + 40);
+    arcade.stars = arcade.stars.filter((star) => star.y < HEIGHT + 20);
+    if (arcade.lives <= 0) {
+      finishArcadeGame("over");
+    } else if (arcade.elapsed >= 45) {
+      finishArcadeGame("won");
+    }
+    return;
+  }
+
+  arcade.player[0] = Math.max(
+    28,
+    Math.min(WIDTH - 28, arcade.player[0] + dx * 360 * dt),
+  );
+  arcade.enemySpawn -= dt;
+  arcade.shotCooldown = Math.max(0, arcade.shotCooldown - dt);
+  if (pressedKeys.has("dash") && arcade.shotCooldown === 0) {
+    arcade.shots.push({ x: arcade.player[0], y: arcade.player[1] - 25 });
+    arcade.shotCooldown = 0.22;
+  }
+  if (arcade.enemySpawn <= 0) {
+    arcade.enemies.push({
+      x: 32 + Math.random() * (WIDTH - 64),
+      y: FIELD_TOP - 24,
+      speed: 90 + Math.random() * 55 + arcade.elapsed * 1.4,
+      drift: (Math.random() - 0.5) * 36,
+    });
+    arcade.enemySpawn = Math.max(0.38, 1.1 - arcade.elapsed * 0.009)
+      + Math.random() * 0.42;
+  }
+  arcade.shots.forEach((shot) => {
+    shot.y -= 560 * dt;
+  });
+  arcade.enemies.forEach((enemy) => {
+    enemy.y += enemy.speed * dt;
+    enemy.x += enemy.drift * dt;
+  });
+  for (const shot of arcade.shots) {
+    for (const enemy of arcade.enemies) {
+      if (!enemy.destroyed && distance(shot.x, shot.y, enemy.x, enemy.y) < 23) {
+        enemy.destroyed = true;
+        shot.y = -100;
+        arcade.score += 100;
+      }
+    }
+  }
+  for (const enemy of arcade.enemies) {
+    if (enemy.y > HEIGHT + 20) {
+      enemy.destroyed = true;
+      arcade.lives -= 1;
+    } else if (
+      arcade.invulnerable === 0
+      && !enemy.destroyed
+      && distance(...arcade.player, enemy.x, enemy.y) < 29
+    ) {
+      enemy.destroyed = true;
+      arcade.lives -= 1;
+      arcade.invulnerable = 0.9;
+    }
+  }
+  arcade.shots = arcade.shots.filter((shot) => shot.y > -20);
+  arcade.enemies = arcade.enemies.filter((enemy) => !enemy.destroyed);
+  if (arcade.lives <= 0) {
+    finishArcadeGame("over");
+  }
+}
+
 function readSaveSlots() {
   for (let index = 0; index < SAVE_COUNT; index += 1) {
     try {
@@ -906,6 +1192,41 @@ function onKeyDown(event) {
   if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) {
     event.preventDefault();
   }
+  if (activeGame && activeGame !== "courier") {
+    if (key === "escape" || key === "m") {
+      returnToHub();
+    } else if (key === "p" && arcade.screen === "playing") {
+      arcade.screen = "paused";
+      clearMovementInput();
+    } else if (key === "p" && arcade.screen === "paused") {
+      arcade.screen = "playing";
+      clearMovementInput();
+    } else if (key === "enter" || key === "r") {
+      if (arcade.screen === "ready") {
+        startArcadeGame();
+      } else if (arcade.screen === "over" || arcade.screen === "won") {
+        arcade = makeArcadeGame(activeGame);
+        startArcadeGame();
+      }
+    } else if (arcade.screen === "playing") {
+      const directionKeys = {
+        arrowleft: "left",
+        a: "left",
+        arrowright: "right",
+        d: "right",
+        arrowup: "up",
+        w: "up",
+        arrowdown: "down",
+        s: "down",
+      };
+      if (directionKeys[key]) {
+        pressedKeys.add(directionKeys[key]);
+      } else if (key === " ") {
+        pressedKeys.add("dash");
+      }
+    }
+    return;
+  }
   if (state.screen === "leaderboard") {
     if (["escape", "enter", "l"].includes(key)) {
       state.screen = "menu";
@@ -1003,6 +1324,22 @@ function canvasPoint(event) {
 function onCanvasClick(event) {
   const [x, y] = canvasPoint(event);
   const buttonLeft = (WIDTH - MENU_BUTTON_WIDTH) / 2;
+  if (activeGame && activeGame !== "courier") {
+    if (
+      x >= buttonLeft && x <= buttonLeft + MENU_BUTTON_WIDTH
+      && y >= 430 && y <= 476
+    ) {
+      if (arcade.screen === "ready") {
+        startArcadeGame();
+      } else if (["over", "won"].includes(arcade.screen)) {
+        arcade = makeArcadeGame(activeGame);
+        startArcadeGame();
+      } else if (arcade.screen === "paused") {
+        arcade.screen = "playing";
+      }
+    }
+    return;
+  }
   if (state.screen === "menu") {
     if (
       x >= buttonLeft && x <= buttonLeft + MENU_BUTTON_WIDTH
@@ -1092,6 +1429,15 @@ function moveJoystick(event) {
 }
 
 function syncTouchButtons() {
+  const isArcadeGame = activeGame && activeGame !== "courier";
+  if (isArcadeGame) {
+    dashButton.disabled = arcade.screen !== "playing";
+    pauseButton.disabled = !["playing", "paused"].includes(arcade.screen);
+    saveButton.hidden = true;
+    nextLevelButton.hidden = true;
+    pauseButton.textContent = arcade.screen === "paused" ? "VERDER" : "PAUZE";
+    return;
+  }
   const canPlay = state.screen === "playing";
   dashButton.disabled = !canPlay;
   pauseButton.disabled = !["playing", "paused", "saving"].includes(state.screen);
@@ -1147,6 +1493,23 @@ function resizeGameCanvas() {
         position[0] *= scaleX;
       }
     };
+    if (arcade) {
+      scalePosition(arcade.player);
+      arcade.rocks.forEach((rock) => {
+        rock.x *= scaleX;
+        rock.drift *= scaleX;
+      });
+      arcade.stars.forEach((star) => {
+        star.x *= scaleX;
+      });
+      arcade.enemies.forEach((enemy) => {
+        enemy.x *= scaleX;
+        enemy.drift *= scaleX;
+      });
+      arcade.shots.forEach((shot) => {
+        shot.x *= scaleX;
+      });
+    }
     scalePosition(state.player);
     state.playerDirection[0] *= scaleX;
     const directionLength = Math.hypot(...state.playerDirection);
@@ -1581,7 +1944,147 @@ function drawSavingMenu() {
   drawText("Druk op 1, 2 of 3  •  ESC om terug te gaan", WIDTH / 2, 530, 11, "#aab5d0");
 }
 
+function drawArcadeShip(x, y, color, angle = 0) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.beginPath();
+  context.moveTo(0, -23);
+  context.lineTo(17, 15);
+  context.lineTo(0, 9);
+  context.lineTo(-17, 15);
+  context.closePath();
+  context.fillStyle = color;
+  context.strokeStyle = "#eafcff";
+  context.lineWidth = 2;
+  context.shadowColor = color;
+  context.shadowBlur = 12;
+  context.fill();
+  context.stroke();
+  context.restore();
+}
+
+function drawArcadeGame() {
+  drawStars();
+  if (!arcade) {
+    return;
+  }
+  const isMeteor = arcade.type === "meteor";
+  const accent = isMeteor ? "#ffb45c" : "#c084fc";
+  context.fillStyle = "#10182b";
+  context.fillRect(0, 0, WIDTH, FIELD_TOP);
+  context.strokeStyle = "#273553";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(0, FIELD_TOP);
+  context.lineTo(WIDTH, FIELD_TOP);
+  context.stroke();
+  drawText(GAME_INFO[arcade.type].title.toUpperCase(), 25, 30, 14, accent, "700", "left");
+  drawText(`SCORE  ${getArcadeScore()}`, WIDTH - 25, 30, 14, "#f3f5ff", "700", "right");
+  if (isMeteor) {
+    drawText(
+      `TIJD  ${Math.max(0, Math.ceil(45 - arcade.elapsed))}s`,
+      WIDTH / 2, 30, 13, "#f2d47b", "700",
+    );
+    drawText(`STERREN  ${arcade.collected}`, WIDTH / 2, 62, 10, "#aab5d0", "700");
+  } else {
+    drawText(`BEST  ${arcadeBest.blaster}`, WIDTH / 2, 30, 11, "#aab5d0", "700");
+    drawText("LEVENS", 25, 62, 10, "#aab5d0", "700", "left");
+  }
+  for (let index = 0; index < arcade.lives; index += 1) {
+    drawText("♥", isMeteor ? WIDTH - 28 - index * 23 : 88 + index * 22, 62, 15, "#ff718f", "700");
+  }
+
+  if (isMeteor) {
+    for (const rock of arcade.rocks) {
+      context.save();
+      context.translate(rock.x, rock.y);
+      context.rotate(rock.y * 0.015);
+      context.beginPath();
+      for (let point = 0; point < 9; point += 1) {
+        const angle = point * Math.PI * 2 / 9;
+        const radius = rock.radius * (point % 2 ? 0.78 : 1);
+        const px = Math.cos(angle) * radius;
+        const py = Math.sin(angle) * radius;
+        if (point === 0) context.moveTo(px, py);
+        else context.lineTo(px, py);
+      }
+      context.closePath();
+      context.fillStyle = "#9c594c";
+      context.strokeStyle = "#ffc18c";
+      context.lineWidth = 2;
+      context.fill();
+      context.stroke();
+      context.restore();
+    }
+    for (const star of arcade.stars) {
+      drawCrystal(star.x, star.y);
+    }
+  } else {
+    for (const shot of arcade.shots) {
+      context.shadowColor = "#75e6d1";
+      context.shadowBlur = 10;
+      roundedRect(shot.x - 2, shot.y - 9, 4, 17, 2, "#a8fff0");
+      context.shadowBlur = 0;
+    }
+    for (const enemy of arcade.enemies) {
+      context.save();
+      context.translate(enemy.x, enemy.y);
+      context.beginPath();
+      context.moveTo(-17, -4);
+      context.lineTo(-10, -13);
+      context.lineTo(10, -13);
+      context.lineTo(17, -4);
+      context.lineTo(13, 9);
+      context.lineTo(-13, 9);
+      context.closePath();
+      context.fillStyle = "#d94f73";
+      context.strokeStyle = "#ff96a9";
+      context.lineWidth = 2;
+      context.shadowColor = "#ff718f";
+      context.shadowBlur = 10;
+      context.fill();
+      context.stroke();
+      context.restore();
+      context.fillStyle = "#fff0f2";
+      context.fillRect(enemy.x - 6, enemy.y - 2, 3, 3);
+      context.fillRect(enemy.x + 3, enemy.y - 2, 3, 3);
+    }
+  }
+  if (!(arcade.invulnerable > 0 && Math.floor(arcade.invulnerable * 14) % 2)) {
+    drawArcadeShip(
+      arcade.player[0],
+      arcade.player[1],
+      isMeteor ? "#75e6d1" : "#c084fc",
+      0,
+    );
+  }
+
+  if (arcade.screen === "ready") {
+    drawOverlay(
+      GAME_INFO[arcade.type].title.toUpperCase(),
+      isMeteor
+        ? `Ontwijk 45 seconden • pak sterren voor extra punten\nWASD / pijltjes bewegen • SPATIE geeft een korte boost\nPersoonlijk record: ${arcadeBest.meteor}`
+        : "Beweeg met ← → of A / D • houd SPATIE ingedrukt om te vuren\nRaak drones voor 100 punten • laat er geen drie ontsnappen\nPersoonlijk record: " + arcadeBest.blaster,
+    );
+    drawButton(430, "START SPEL  (ENTER)");
+  } else if (arcade.screen === "paused") {
+    drawOverlay("PAUZE", "P • verder spelen\nESC • terug naar alle spellen");
+  } else if (arcade.screen === "over" || arcade.screen === "won") {
+    const didWin = arcade.screen === "won";
+    drawOverlay(
+      didWin ? "STORM OVERLEEFD!" : "EINDE SPEL",
+      `${isMeteor ? `Sterren ${arcade.collected} • ` : ""}Score ${getArcadeScore()} • Record ${arcadeBest[arcade.type]}\nENTER • opnieuw spelen`,
+    );
+    drawButton(430, "OPNIEUW SPELEN  (ENTER)");
+  }
+}
+
 function draw() {
+  if (activeGame && activeGame !== "courier") {
+    drawArcadeGame();
+    return;
+  }
   if (state.screen === "menu") {
     drawMenu();
     return;
@@ -1617,8 +2120,12 @@ function frame(timestamp) {
     ? 0
     : Math.min((timestamp - frame.lastTime) / 1000, 0.05);
   frame.lastTime = timestamp;
-  state.step(dt, pressedKeys, pressedKeys.has("dash"), joystickInput);
-  recordLocalScore();
+  if (activeGame && activeGame !== "courier") {
+    updateArcade(dt);
+  } else {
+    state.step(dt, pressedKeys, pressedKeys.has("dash"), joystickInput);
+    recordLocalScore();
+  }
   syncTouchButtons();
   draw();
   requestAnimationFrame(frame);
@@ -1668,7 +2175,14 @@ document.querySelectorAll(".touch-controls [data-key]").forEach((button) => {
   button.addEventListener("lostpointercapture", release);
 });
 pauseButton.addEventListener("click", () => {
-  if (state.screen === "playing") {
+  if (activeGame && activeGame !== "courier") {
+    if (arcade.screen === "playing") {
+      arcade.screen = "paused";
+      clearMovementInput();
+    } else if (arcade.screen === "paused") {
+      arcade.screen = "playing";
+    }
+  } else if (state.screen === "playing") {
     state.screen = "paused";
     clearMovementInput();
   } else if (state.screen === "paused") {
@@ -1692,8 +2206,14 @@ nextLevelButton.addEventListener("click", () => {
 });
 readSaveSlots();
 readLocalScores();
+readArcadeBest();
 resizeGameCanvas();
 requestAnimationFrame(frame);
+
+document.querySelectorAll("[data-game]").forEach((button) => {
+  button.addEventListener("click", () => selectGame(button.dataset.game));
+});
+document.querySelector("#back-to-hub").addEventListener("click", returnToHub);
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

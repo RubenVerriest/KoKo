@@ -1,13 +1,12 @@
 {
   "id": "./",
-  "name": "Kosmische Koerier",
-  "short_name": "Koerier",
-  "description": "Verzamel sterrenkristallen, ontwijk drones en vind de portal.",
+  "name": "KoKo Spellen",
+  "short_name": "KoKo",
+  "description": "Kies uit drie gratis arcadespellen van KoKo.",
   "lang": "nl",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "landscape",
   "background_color": "#080d1b",
   "theme_color": "#080d1b",
   "icons": [

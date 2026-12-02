@@ -23,6 +23,8 @@ DASH_DURATION = 0.18
 DASH_COOLDOWN = 1.1
 DRONE_SPAWN_INTERVAL = 18
 DRONE_WARNING_TIME = 3
+COMBO_WINDOW = 3.2
+COMBO_MULTIPLIER_CAP = 5
 
 
 def distance(x1, y1, x2, y2):
@@ -44,6 +46,12 @@ class GameState:
         self.crystals = []
         self.drones = []
         self.collected = 0
+        self.score = 0
+        self.combo = 0
+        self.best_combo = 0
+        self.combo_time = 0.0
+        self.collection_flash = 0.0
+        self.collection_text = ""
         self.health = 3
         self.shield_charges = 0
         self.shield_pickup = None
@@ -178,6 +186,10 @@ class GameState:
             "crystals": self.crystals,
             "drones": self.drones,
             "collected": self.collected,
+            "score": self.score,
+            "combo": self.combo,
+            "best_combo": self.best_combo,
+            "combo_time": self.combo_time,
             "health": self.health,
             "shield_charges": self.shield_charges,
             "shield_pickup": self.shield_pickup,
@@ -194,6 +206,9 @@ class GameState:
         level = data.get("level")
         collected = data.get("collected")
         health = data.get("health")
+        score = data.get("score", 0)
+        combo = data.get("combo", 0)
+        best_combo = data.get("best_combo", combo)
         shield_charges = data.get("shield_charges", 0)
         if type(level) is not int or level < 1:
             raise ValueError("Het opgeslagen level is ongeldig.")
@@ -201,6 +216,12 @@ class GameState:
             raise ValueError("De opgeslagen kristaltelling is ongeldig.")
         if type(health) is not int or not 1 <= health <= 3:
             raise ValueError("Het opgeslagen aantal levens is ongeldig.")
+        if type(score) is not int or score < 0:
+            raise ValueError("De opgeslagen score is ongeldig.")
+        if type(combo) is not int or combo < 0:
+            raise ValueError("De opgeslagen combo is ongeldig.")
+        if type(best_combo) is not int or best_combo < combo:
+            raise ValueError("De opgeslagen beste combo is ongeldig.")
         if type(shield_charges) is not int or not 0 <= shield_charges <= 1:
             raise ValueError("De opgeslagen schildlading is ongeldig.")
 
@@ -265,8 +286,9 @@ class GameState:
             ("invulnerable", 1.2),
             ("dash_cooldown", DASH_COOLDOWN),
             ("dash_time", DASH_DURATION),
+            ("combo_time", COMBO_WINDOW),
         ):
-            value = data.get(name)
+            value = data.get(name, 0 if name == "combo_time" else None)
             if (
                 isinstance(value, bool)
                 or not isinstance(value, (int, float))
@@ -284,6 +306,12 @@ class GameState:
         self.crystals = crystals
         self.drones = drones
         self.collected = collected
+        self.score = score
+        self.combo = combo
+        self.best_combo = best_combo
+        self.combo_time = timers["combo_time"]
+        self.collection_flash = 0.0
+        self.collection_text = ""
         self.health = health
         self.shield_charges = shield_charges
         self.shield_pickup = shield_pickup
@@ -309,6 +337,10 @@ class GameState:
         self.crystals = []
         self.drones = []
         self.collected = 0
+        self.combo = 0
+        self.combo_time = 0.0
+        self.collection_flash = 0.0
+        self.collection_text = ""
         self.elapsed = 0.0
         self.invulnerable = 0.0
         self.dash_cooldown = 0.0
@@ -368,6 +400,10 @@ class GameState:
         self.invulnerable = max(0.0, self.invulnerable - dt)
         self.dash_cooldown = max(0.0, self.dash_cooldown - dt)
         self.dash_time = max(0.0, self.dash_time - dt)
+        self.combo_time = max(0.0, self.combo_time - dt)
+        self.collection_flash = max(0.0, self.collection_flash - dt)
+        if self.combo_time == 0:
+            self.combo = 0
 
         if dash and self.dash_cooldown == 0:
             self.dash_time = DASH_DURATION
@@ -392,6 +428,17 @@ class GameState:
             if distance(*self.player, *crystal) < 27:
                 self.crystals.remove(crystal)
                 self.collected += 1
+                self.combo = self.combo + 1 if self.combo_time > 0 else 1
+                self.combo_time = COMBO_WINDOW
+                self.best_combo = max(self.best_combo, self.combo)
+                points = 100 * min(self.combo, COMBO_MULTIPLIER_CAP)
+                self.score += points
+                self.collection_text = (
+                    f"+{points}  •  COMBO x{self.combo}"
+                    if self.combo > 1
+                    else f"+{points}"
+                )
+                self.collection_flash = 0.9
                 self._spawn_crystals()
 
         if (
@@ -672,7 +719,8 @@ class KosmischeKoerier:
             WIDTH / 2, 335,
             text=(
                 "WASD / pijltjes • bewegen    SPATIE • dash    P / ESC • pauze\n"
-                "Blauw schildkristal vangt één drone-aanval op"
+                "Blauw schildkristal vangt één drone-aanval op\n"
+                "Verzamel snel achter elkaar voor combo-punten (tot x5)"
             ),
             fill="#aab5d0", font=("Segoe UI", 13), justify="center",
         )
@@ -755,6 +803,20 @@ class KosmischeKoerier:
             fill="#aab5d0", font=("Segoe UI", 10, "bold"),
         )
         self.canvas.create_text(
+            WIDTH / 2, 30, text=f"SCORE  {self.state.score:,}",
+            fill="#f3f5ff", font=("Segoe UI", 12, "bold"),
+        )
+        combo_label = (
+            f"COMBO x{self.state.combo}"
+            if self.state.combo > 1 and self.state.combo_time > 0
+            else ""
+        )
+        if combo_label:
+            self.canvas.create_text(
+                WIDTH / 2, 77, text=combo_label,
+                fill="#f2d47b", font=("Segoe UI", 9, "bold"),
+            )
+        self.canvas.create_text(
             25, 62, text="LEVENS", anchor="w",
             fill="#aab5d0", font=("Segoe UI", 10, "bold"),
         )
@@ -817,6 +879,14 @@ class KosmischeKoerier:
             self.canvas.create_oval(x - 5, y - 4, x - 1, y, fill="#fff0f2", outline="")
             self.canvas.create_oval(x + 2, y - 4, x + 6, y, fill="#fff0f2", outline="")
         self.draw_player()
+        if self.state.collection_flash > 0:
+            self.canvas.create_text(
+                self.state.player[0],
+                self.state.player[1] - 34 - (0.9 - self.state.collection_flash) * 24,
+                text=self.state.collection_text,
+                fill="#fff0bd",
+                font=("Segoe UI", 11, "bold"),
+            )
         drone_warning = (
             self.state.elapsed >= DRONE_SPAWN_INTERVAL - DRONE_WARNING_TIME
             and self.state.elapsed < DRONE_SPAWN_INTERVAL
@@ -893,10 +963,15 @@ class KosmischeKoerier:
         if self.state.screen == "won":
             self.draw_overlay(
                 f"LEVEL {self.state.level} VOLTOOID!",
+                f"SCORE {self.state.score:,}  •  BESTE COMBO x{self.state.best_combo}\n"
                 f"Druk op ENTER voor level {self.state.level + 1}",
             )
         else:
-            self.draw_overlay("GAME OVER", "Druk op ENTER om het opnieuw te proberen")
+            self.draw_overlay(
+                "GAME OVER",
+                f"SCORE {self.state.score:,}  •  BESTE COMBO x{self.state.best_combo}\n"
+                "Druk op ENTER om het opnieuw te proberen",
+            )
 
 
 def main():

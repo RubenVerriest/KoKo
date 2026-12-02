@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta
       name="description"
-      content="Speel Kosmische Koerier, een gratis ruimte-avontuur in je browser."
+      content="Kies een gratis arcadespel in KoKo: Kosmische Koerier en meer."
     >
     <meta name="theme-color" content="#080d1b">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Koerier">
-    <title>Kosmische Koerier — ruimte-avontuur</title>
+    <meta name="apple-mobile-web-app-title" content="KoKo">
+    <title>KoKo — Spellen voor tussendoor</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -18,19 +18,85 @@
   </head>
   <body>
     <main class="site">
-      <header class="site-header">
-        <p class="eyebrow">EEN GRATIS RUIMTE-AVONTUUR</p>
-        <h1>Kosmische Koerier</h1>
-        <p class="tagline">Verzamel sterrenkristallen. Ontwijk de drones. Vind de portal.</p>
+      <header class="site-header" id="site-header">
+        <p class="eyebrow">KLEINE SPELLEN • GROOT AVONTUUR</p>
+        <h1 id="page-title">KoKo</h1>
+        <p class="tagline" id="page-tagline">Kies een spel en duik meteen in het avontuur.</p>
       </header>
 
-      <section class="game-shell" aria-label="Kosmische Koerier browsergame">
-        <canvas id="game" width="900" height="620" aria-label="Spelgebied">
-          Je browser ondersteunt de canvas-weergave van dit spel niet.
-        </canvas>
+      <section id="game-hub" class="game-hub" aria-labelledby="hub-title">
+        <div class="hub-heading">
+          <div>
+            <p class="eyebrow">DE SPELHAL</p>
+            <h2 id="hub-title">Waar heb je zin in?</h2>
+          </div>
+          <span class="game-count">3 SPELLEN</span>
+        </div>
+        <div class="game-grid">
+          <article class="game-card courier-card">
+            <div class="card-art courier-art" aria-hidden="true">
+              <span class="art-portal"></span><span class="art-crystal">✦</span>
+              <span class="art-ship">➤</span><span class="art-drone">●</span>
+            </div>
+            <div class="card-copy">
+              <p class="card-kicker">RUIMTE • AVONTUUR</p>
+              <h3>Kosmische Koerier</h3>
+              <p>Verzamel kristallen, ontwijk drones en vind de portal.</p>
+              <div class="card-meta"><span>Levels</span><span>Dash &amp; power-ups</span></div>
+              <button class="play-button" type="button" data-game="courier">
+                SPEEL KOSMISCHE KOERIER <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+          <article class="game-card meteor-card">
+            <div class="card-art meteor-art" aria-hidden="true">
+              <span class="meteor meteor-one"></span><span class="meteor meteor-two"></span>
+              <span class="meteor meteor-three"></span><span class="art-star">✦</span>
+            </div>
+            <div class="card-copy">
+              <p class="card-kicker">ARCADE • OVERLEVEN</p>
+              <h3>Meteorenstorm</h3>
+              <p>Slalom door de storm, pak sterren en haal de aftelling.</p>
+              <div class="card-meta"><span>3 levens</span><span>Ronde van 45 sec</span></div>
+              <button class="play-button" type="button" data-game="meteor">
+                SPEEL METEORENSTORM <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+          <article class="game-card blaster-card">
+            <div class="card-art blaster-art" aria-hidden="true">
+              <span class="blaster-ship">▲</span><span class="laser laser-one"></span>
+              <span class="laser laser-two"></span><span class="invader invader-one">✦</span>
+              <span class="invader invader-two">✦</span>
+            </div>
+            <div class="card-copy">
+              <p class="card-kicker">ARCADE • ACTIE</p>
+              <h3>Sterrenblaster</h3>
+              <p>Schiet de ruimtedrones uit de lucht en jaag je record na.</p>
+              <div class="card-meta"><span>3 levens</span><span>Blijf in beweging</span></div>
+              <button class="play-button" type="button" data-game="blaster">
+                SPEEL STERRENBLASTER <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+        </div>
+        <p class="hub-tip">Gratis te spelen • geen account nodig • werkt ook op je telefoon</p>
       </section>
 
-      <nav class="touch-controls" aria-label="Aanraakbesturing">
+      <section id="game-view" class="game-view" aria-label="Spelgebied" hidden>
+        <div class="game-toolbar">
+          <button type="button" id="back-to-hub" class="back-button">← <span>ALLE SPELLEN</span></button>
+          <p id="active-game-title">Kosmische Koerier</p>
+          <span class="toolbar-hint">ESC • spellenhub</span>
+        </div>
+        <div class="game-shell">
+          <canvas id="game" width="900" height="620" aria-label="Spelgebied">
+            Je browser ondersteunt de canvas-weergave van dit spel niet.
+          </canvas>
+        </div>
+      </section>
+
+      <nav class="touch-controls" id="touch-controls" aria-label="Aanraakbesturing" hidden>
         <div
           id="joystick"
           class="joystick"
@@ -55,12 +121,14 @@
         <span>Pauze: <kbd>P</kbd></span>
       </p>
 
-      <aside class="ad-slot" aria-label="Advertentie">
+      <p class="controls game-controls" id="game-controls" hidden></p>
+
+      <aside class="ad-slot" id="ad-slot" aria-label="Advertentie">
         <span class="ad-label">Advertentie</span>
         <p>Deze plek kan worden gebruikt voor advertenties zodra je account en website zijn goedgekeurd.</p>
       </aside>
 
-      <footer class="site-footer">
+      <footer class="site-footer" id="site-footer">
         <p>Een klein, onafhankelijk spelproject. <a href="privacy.html">Privacy en cookies</a></p>
       </footer>
     </main>

@@ -1,14 +1,14 @@
-# KoKo — Kosmische Koerier
+# KoKo — spellen voor tussendoor
 
 ![HTML5 Canvas](https://img.shields.io/badge/HTML5-Canvas-E34F26?logo=html5&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?logo=javascript&logoColor=black)
 ![Progressive Web App](https://img.shields.io/badge/Progressive_Web_App-PWA-5A0FC8)
 
-> Verzamel sterrenkristallen, ontwijk drones en bereik het portaal in dit compacte ruimte-avontuur voor desktop en mobiel.
+> Kies een spel, spring direct in de actie en speel op desktop of telefoon.
 
 **[Speel KoKo](https://rubenverriest.github.io/KoKo/web/)**
 
-De game is ook te installeren als webapp via Chrome. De browsergame is gebouwd met HTML, CSS en JavaScript; er zijn geen JavaScript-packages of buildstappen nodig.
+KoKo is een kleine spellenhal met drie gratis browsergames. De website is ook als webapp te installeren via Chrome. De spellen zijn gebouwd met HTML, CSS en JavaScript; er zijn geen JavaScript-packages of buildstappen nodig.
 
 ## Inhoud
 
@@ -21,36 +21,36 @@ De game is ook te installeren als webapp via Chrome. De browsergame is gebouwd m
 - [Projectstructuur](#projectstructuur)
 - [Privacy](#privacy)
 
-## Over de game
+## De spellen
 
-Verzamel genoeg kristallen om het portaal te activeren en ontwijk ondertussen de drones. Ieder level wordt uitdagender. Gebruik je dash en pak een schildkristal om langer te overleven.
+- **Kosmische Koerier** — verzamel kristallen, ontwijk drones en bereik de portal. Speel steeds uitdagendere levels met dash en power-ups.
+- **Meteorenstorm** — ontwijk 45 seconden lang vallende meteoren, verzamel sterren en gebruik je boost op het juiste moment.
+- **Sterrenblaster** — beweeg en schiet drones uit de lucht voordat ze ontsnappen. Hoe langer je overleeft, hoe sneller de aanval.
 
 ### Functies
 
-- Speelbaar op desktop en telefoon; de geïnstalleerde webapp opent in appweergave en liggende stand, terwijl de browsergame zich aan de schermoriëntatie aanpast.
-- Joystick, dash-, pauze- en opslagbediening voor touchscreens.
-- Drie tijdelijke power-ups: trek kristallen aan, vertraag drones of beweeg sneller.
-- Drie lokale opslagplaatsen om een spel later verder te spelen.
-- Lokale top 10 met **100 punten per kristal**, inclusief kristallen uit eerder behaalde levels.
-- Bij gelijke scores staat het hoogste behaalde level bovenaan.
+- Overzichtelijke spelkeuze met aparte spelkaarten en directe startknoppen.
+- Alle spellen werken met toetsenbord; op telefoons zijn joystick en actieknoppen beschikbaar.
+- Kosmische Koerier heeft drie lokale opslagplaatsen en een lokale top 10.
+- Meteorenstorm en Sterrenblaster bewaren persoonlijke records op het huidige apparaat.
 - Installeerbare PWA met offline terugval via een service worker.
 
-De ranglijst wordt alleen op het huidige apparaat opgeslagen. Scores worden niet online gedeeld.
+Opslagen, topscores en records worden alleen op het huidige apparaat bewaard. Scores worden niet online gedeeld.
 
 ## Besturing
 
 | Actie | Desktop | Telefoon |
 | --- | --- | --- |
-| Bewegen | `WASD` of pijltjestoetsen | Sleep de joystick |
-| Dash | `Spatie` | **DASH** |
-| Pauzeren / doorgaan | `P` of `Esc` | **PAUZE** |
-| Opslaan | `S` vanuit pauze | **OPSLAAN** |
-| Level afronden | `Enter` | Knop voor het volgende level |
-| Opnieuw beginnen na game over | `Enter` | Via **HOOFDMENU → NIEUW SPEL** |
-| Naar het hoofdmenu na game over | `Esc` of `M` | Knop **HOOFDMENU** |
-| Lokale topscores openen | `L` vanuit het menu | Tik op **LOKALE TOPSCORES** |
+| Kosmische Koerier bewegen | `WASD` of pijltjestoetsen | Sleep de joystick |
+| Kosmische Koerier dashen | `Spatie` | **DASH** |
+| Meteorenstorm bewegen / boosten | `WASD` of pijltjestoetsen / `Spatie` | Joystick / **BOOST** |
+| Sterrenblaster bewegen / schieten | `A` / `D` of `←` / `→`; `Spatie` om te schieten | Joystick / **VUUR** |
+| Pauzeren / doorgaan | `P` | **PAUZE** |
+| Terug naar alle spellen | `Esc` | **ALLE SPELLEN** |
+| Koerier opslaan | `S` vanuit pauze | **OPSLAAN** |
+| Level afronden / opnieuw spelen | `Enter` | Knop in het spel |
 
-Druk in het hoofdmenu op `1`, `2` of `3` om een opslagplaats te laden.
+Druk in Kosmische Koerier op `1`, `2` of `3` om een opslagplaats te laden.
 
 ## Lokaal starten
 
@@ -63,7 +63,7 @@ Vereist een recente browser. Voor de PWA- en service-workerfuncties moet de game
    py -m http.server 8000
    ```
 
-3. Open [http://localhost:8000](http://localhost:8000). De startpagina stuurt door naar `web/`.
+3. Open [http://localhost:8000](http://localhost:8000). Kies een spel in de KoKo-spellenhal.
 
 De repository bevat ook een zelfstandige Tkinter-versie:
 
@@ -73,11 +73,11 @@ py kosmische_koerier.py
 
 ## Installeren op Android
 
-1. Open **[Kosmische Koerier in Chrome](https://rubenverriest.github.io/KoKo/web/)**.
+1. Open **[KoKo in Chrome](https://rubenverriest.github.io/KoKo/web/)**.
 2. Open het Chrome-menu en kies **App installeren** of **Toevoegen aan startscherm**.
-3. Start **Koerier** daarna via het app-icoon.
+3. Start **KoKo** daarna via het app-icoon.
 
-De oorspronkelijke appnaam is **Kosmische Koerier** (korte naam: **Koerier**). Na een update open je de website eerst online en vernieuw je de pagina. Als de nieuwe appweergave of liggende stand niet wordt toegepast, verwijder je de oude installatie en installeer je de app opnieuw.
+Na een update open je de website eerst online en vernieuw je de pagina. Als de nieuwe appnaam niet wordt toegepast, verwijder je de oude installatie en installeer je de app opnieuw.
 
 > Sitegegevens wissen is een laatste redmiddel: daarmee verwijder je ook de lokale opslagplaatsen en topscores.
 
@@ -104,8 +104,8 @@ KoKo/
 ├── README.md
 └── web/
     ├── index.html             # Gamepagina
-    ├── game.js                # Gameplay, bediening en lokale topscores
-    ├── styles.css             # Desktop-, mobiele en responsieve game-layout
+    ├── game.js                # Spellenhub, gameplay, bediening en lokale records
+    ├── styles.css             # Hub en responsieve desktop-/mobiele layouts
     ├── manifest.json          # Naam, startpagina en PWA-weergave
     ├── service-worker.js      # Offline app-shell en netwerkterugval
     ├── privacy.html
