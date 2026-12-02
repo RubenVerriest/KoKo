@@ -161,6 +161,18 @@ h1 {
   background: radial-gradient(ellipse at 50% 80%, #24415a, #131c35 60%, #101528);
 }
 
+.lander-art {
+  background: radial-gradient(ellipse at 50% 72%, #544451, #25243c 56%, #14182d);
+}
+
+.memory-art {
+  background: radial-gradient(ellipse at 50% 55%, #3c3060, #1d1b3d 62%, #13152a);
+}
+
+.snake-art {
+  background: radial-gradient(ellipse at 50% 55%, #204a47, #152b39 62%, #10172b);
+}
+
 .art-portal {
   width: 72px;
   height: 94px;
@@ -257,6 +269,97 @@ h1 {
 .invader-one { left: 33%; }
 .invader-two { right: 28%; top: 48px; }
 
+.lander-moon {
+  position: absolute;
+  right: -10%;
+  bottom: -40px;
+  left: -10%;
+  height: 70px;
+  border: 1px solid #d5b6b2;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(180deg, #826c7a, #413c58);
+}
+
+.lander-pad {
+  position: absolute;
+  bottom: 42px;
+  left: 42%;
+  width: 54px;
+  border-top: 3px solid #75e6d1;
+  filter: drop-shadow(0 0 6px #75e6d1);
+}
+
+.lander-craft {
+  position: absolute;
+  top: 26px;
+  left: 48%;
+  color: #f3f5ff;
+  font-size: 2rem;
+  filter: drop-shadow(0 0 8px #f2d47b);
+}
+
+.lander-flame {
+  position: absolute;
+  top: 61px;
+  left: 49%;
+  width: 14px;
+  height: 18px;
+  background: linear-gradient(#75e6d1, #ffb45c00);
+  clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%);
+}
+
+.memory-tile {
+  position: absolute;
+  display: grid;
+  width: 46px;
+  height: 58px;
+  place-items: center;
+  border: 1px solid #bca4ff;
+  border-radius: 8px;
+  background: linear-gradient(145deg, #493875, #282445);
+  color: #e5d4ff;
+  font-size: 1.3rem;
+  box-shadow: 0 5px 12px #08091580;
+}
+
+.tile-one { top: 22px; left: 28%; transform: rotate(-12deg); }
+.tile-two { top: 34px; left: 51%; transform: rotate(8deg); }
+.tile-three { top: 75px; left: 36%; transform: rotate(7deg); }
+.tile-four { top: 68px; left: 60%; transform: rotate(-9deg); }
+
+.snake-segment,
+.snake-head {
+  position: absolute;
+  display: grid;
+  width: 28px;
+  height: 25px;
+  place-items: center;
+  border: 1px solid #a8fff0;
+  border-radius: 8px;
+  background: linear-gradient(145deg, #55c5a6, #257c78);
+  box-shadow: 0 0 10px #75e6d150;
+}
+
+.snake-one { top: 47px; left: 29%; }
+.snake-two { top: 47px; left: 40%; }
+.snake-three { top: 47px; left: 51%; }
+
+.snake-head {
+  top: 47px;
+  left: 62%;
+  color: #f3f5ff;
+  transform: rotate(0);
+}
+
+.snake-food {
+  position: absolute;
+  top: 76px;
+  left: 34%;
+  color: #f2d47b;
+  font-size: 1.5rem;
+  filter: drop-shadow(0 0 8px #f2d47b);
+}
+
 .card-copy {
   padding: 17px 17px 16px;
 }
@@ -271,6 +374,9 @@ h1 {
 
 .meteor-card .card-kicker { color: #ffb45c; }
 .blaster-card .card-kicker { color: #c084fc; }
+.lander-card .card-kicker { color: #ffb5bd; }
+.memory-card .card-kicker { color: #c8a9ff; }
+.snake-card .card-kicker { color: #75e6d1; }
 
 .card-copy h3 {
   margin: 0;

@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta
       name="description"
-      content="Kies een gratis arcadespel in KoKo: Kosmische Koerier en meer."
+      content="Kies uit zes gratis ruimtegames in de KoKo-spellenhal."
     >
     <meta name="theme-color" content="#080d1b">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="KoKo">
     <title>KoKo — Spellen voor tussendoor</title>
-    <link rel="manifest" href="manifest.json?v=10">
+    <link rel="manifest" href="manifest.json?v=13">
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="stylesheet" href="styles.css?v=13">
   </head>
   <body>
     <main class="site">
@@ -30,7 +30,7 @@
             <p class="eyebrow">DE SPELHAL</p>
             <h2 id="hub-title">Waar heb je zin in?</h2>
           </div>
-          <span class="game-count">3 SPELLEN</span>
+          <span class="game-count">6 SPELLEN</span>
         </div>
         <div class="game-grid">
           <article class="game-card courier-card">
@@ -79,6 +79,52 @@
               </button>
             </div>
           </article>
+          <article class="game-card lander-card">
+            <div class="card-art lander-art" aria-hidden="true">
+              <span class="lander-moon"></span><span class="lander-pad"></span>
+              <span class="lander-craft">▲</span><span class="lander-flame"></span>
+            </div>
+            <div class="card-copy">
+              <p class="card-kicker">RUIMTE • PRECISIE</p>
+              <h3>Maanlander</h3>
+              <p>Stuur je lander zachtjes naar het platform. Elke stuwkracht telt.</p>
+              <div class="card-meta"><span>Zuinig met brandstof</span><span>Zachte landing</span></div>
+              <button class="play-button" type="button" data-game="lander">
+                SPEEL MAANLANDER <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+          <article class="game-card memory-card">
+            <div class="card-art memory-art" aria-hidden="true">
+              <span class="memory-tile tile-one">✦</span><span class="memory-tile tile-two">?</span>
+              <span class="memory-tile tile-three">☾</span><span class="memory-tile tile-four">?</span>
+            </div>
+            <div class="card-copy">
+              <p class="card-kicker">RUIMTE • GEHEUGEN</p>
+              <h3>Sterrengeheugen</h3>
+              <p>Vind de zes paren tussen de sterren en versla je eigen record.</p>
+              <div class="card-meta"><span>6 paren</span><span>Elke zet telt</span></div>
+              <button class="play-button" type="button" data-game="memory">
+                SPEEL STERRENGEHEUGEN <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
+          <article class="game-card snake-card">
+            <div class="card-art snake-art" aria-hidden="true">
+              <span class="snake-segment snake-one"></span><span class="snake-segment snake-two"></span>
+              <span class="snake-segment snake-three"></span><span class="snake-head">➤</span>
+              <span class="snake-food">✦</span>
+            </div>
+            <div class="card-copy">
+              <p class="card-kicker">RUIMTE • KLASSIEKER</p>
+              <h3>Kosmische Slang</h3>
+              <p>Verzamel sterrenstof, groei langer en bots niet op jezelf.</p>
+              <div class="card-meta"><span>Besturing met pijltjes</span><span>Highscore</span></div>
+              <button class="play-button" type="button" data-game="snake">
+                SPEEL KOSMISCHE SLANG <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </article>
         </div>
         <p class="hub-tip">Gratis te spelen • geen account nodig • werkt ook op je telefoon</p>
       </section>
@@ -90,7 +136,7 @@
           <span class="toolbar-hint">ESC • spellenhub</span>
         </div>
         <div class="game-shell">
-          <canvas id="game" width="900" height="620" aria-label="Spelgebied">
+          <canvas id="game" width="900" height="620" tabindex="0" aria-label="Spelgebied">
             Je browser ondersteunt de canvas-weergave van dit spel niet.
           </canvas>
         </div>
@@ -132,6 +178,6 @@
         <p>Een klein, onafhankelijk spelproject. <a href="privacy.html">Privacy en cookies</a></p>
       </footer>
     </main>
-    <script src="game.js?v=10"></script>
+    <script src="game.js?v=13"></script>
   </body>
 </html>

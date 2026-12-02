@@ -52,7 +52,13 @@ let joystickPointerId = null;
 let joystickInput = { x: 0, y: 0 };
 let activeGame = null;
 let arcade = null;
-let arcadeBest = { meteor: 0, blaster: 0 };
+let arcadeBest = {
+  meteor: 0,
+  blaster: 0,
+  lander: 0,
+  memory: 0,
+  snake: 0,
+};
 const stars = Array.from({ length: 100 }, () => ({
   x: Math.random() * WIDTH,
   y: FIELD_TOP + Math.random() * (HEIGHT - FIELD_TOP),
@@ -775,12 +781,27 @@ const GAME_INFO = {
     tagline: "Ruim de drones op voordat ze je bereiken.",
     controls: "← → / A D bewegen • SPATIE schieten • P pauze",
   },
+  lander: {
+    title: "Maanlander",
+    tagline: "Land veilig op de maan met precies genoeg stuwkracht.",
+    controls: "← → sturen • ↑ / SPATIE stuwkracht • joystick en STUW op mobiel",
+  },
+  memory: {
+    title: "Sterrengeheugen",
+    tagline: "Vind de zes paren en verbeter je eigen record.",
+    controls: "Klik of tik op twee sterrenkaarten om een paar te vinden.",
+  },
+  snake: {
+    title: "Kosmische Slang",
+    tagline: "Verzamel sterrenstof en groei zonder jezelf te raken.",
+    controls: "Pijltjes / WASD of joystick sturen • P pauze",
+  },
 };
 
 function readArcadeBest() {
   try {
     const saved = JSON.parse(localStorage.getItem("koko-arcade-records") || "{}");
-    for (const game of ["meteor", "blaster"]) {
+    for (const game of Object.keys(arcadeBest)) {
       if (Number.isInteger(saved[game]) && saved[game] >= 0) {
         arcadeBest[game] = saved[game];
       }
@@ -810,13 +831,14 @@ function getArcadeScore() {
   if (!arcade) {
     return 0;
   }
-  return arcade.type === "meteor"
-    ? arcade.collected * 100 + Math.floor(arcade.elapsed * 20)
-    : arcade.score;
+  if (arcade.type === "meteor") {
+    return arcade.collected * 100 + Math.floor(arcade.elapsed * 20);
+  }
+  return arcade.score;
 }
 
 function makeArcadeGame(type) {
-  return {
+  const game = {
     type,
     screen: "ready",
     elapsed: 0,
@@ -836,6 +858,101 @@ function makeArcadeGame(type) {
     enemies: [],
     shots: [],
   };
+  if (type === "lander") {
+    game.player = [WIDTH / 2, FIELD_TOP + 82];
+    game.velocity = [0, 0];
+    game.fuel = 100;
+  } else if (type === "memory") {
+    const symbols = ["★", "☾", "✦", "◇", "♧", "☄"];
+    const cards = [...symbols, ...symbols].map((symbol) => ({
+      symbol,
+      revealed: false,
+      matched: false,
+    }));
+    for (let index = cards.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [cards[index], cards[swapIndex]] = [cards[swapIndex], cards[index]];
+    }
+    game.cards = cards;
+    game.flipped = [];
+    game.flipTime = 0;
+    game.moves = 0;
+    game.matchedPairs = 0;
+  } else if (type === "snake") {
+    game.snake = createSnake();
+    game.snakeDirection = [1, 0];
+    game.snakeStepTime = 0;
+    game.food = spawnSnakeFood(game.snake);
+    game.targetStars = 15;
+  }
+  return game;
+}
+
+function createSnake() {
+  const headX = Math.floor(WIDTH / 40) * 20;
+  const headY = Math.floor(HEIGHT / 40) * 20;
+  return [
+    { x: headX, y: headY },
+    { x: headX - 20, y: headY },
+    { x: headX - 40, y: headY },
+  ];
+}
+
+function spawnSnakeFood(snake) {
+  const minX = Math.ceil(30 / 20) * 20;
+  const maxX = Math.floor((WIDTH - 30) / 20) * 20;
+  const minY = Math.ceil((FIELD_TOP + 20) / 20) * 20;
+  const maxY = Math.floor((HEIGHT - 30) / 20) * 20;
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const food = {
+      x: minX + Math.floor(Math.random() * ((maxX - minX) / 20 + 1)) * 20,
+      y: minY + Math.floor(Math.random() * ((maxY - minY) / 20 + 1)) * 20,
+    };
+    if (!snake.some((segment) => segment.x === food.x && segment.y === food.y)) {
+      return food;
+    }
+  }
+  return { x: WIDTH / 2, y: FIELD_TOP + 40 };
+}
+
+function revealMemoryCard(x, y) {
+  const cardWidth = 100;
+  const cardHeight = 100;
+  const gap = 14;
+  const left = (WIDTH - cardWidth * 4 - gap * 3) / 2;
+  const top = 160;
+  const column = Math.floor((x - left) / (cardWidth + gap));
+  const row = Math.floor((y - top) / (cardHeight + gap));
+  if (
+    column < 0 || column >= 4
+    || row < 0 || row >= 3
+    || x - left - column * (cardWidth + gap) > cardWidth
+    || y - top - row * (cardHeight + gap) > cardHeight
+    || arcade.flipped.length >= 2
+  ) {
+    return;
+  }
+  const index = row * 4 + column;
+  const card = arcade.cards[index];
+  if (!card || card.revealed || card.matched) {
+    return;
+  }
+  card.revealed = true;
+  arcade.flipped.push(index);
+  if (arcade.flipped.length === 2) {
+    arcade.moves += 1;
+    const [first, second] = arcade.flipped.map((cardIndex) =>
+      arcade.cards[cardIndex]
+    );
+    if (first.symbol === second.symbol) {
+      first.matched = true;
+      second.matched = true;
+      arcade.matchedPairs += 1;
+      arcade.flipped = [];
+    } else {
+      arcade.flipTime = 0.8;
+    }
+  }
 }
 
 function selectGame(type) {
@@ -859,15 +976,25 @@ function selectGame(type) {
   clearMovementInput();
   if (type !== "courier") {
     arcade = makeArcadeGame(type);
-    dashButton.textContent = type === "meteor" ? "BOOST" : "VUUR";
+    joystick.hidden = type === "memory";
+    dashButton.hidden = ["memory", "snake"].includes(type);
+    dashButton.textContent = ({
+      meteor: "BOOST",
+      blaster: "VUUR",
+      lander: "STUW",
+    })[type] || "";
   } else {
     arcade = null;
+    joystick.hidden = false;
+    dashButton.hidden = false;
     dashButton.textContent = "DASH";
   }
   resizeGameCanvas();
+  canvas.focus();
 }
 
 function returnToHub() {
+  const returnTarget = activeGame;
   activeGame = null;
   arcade = null;
   state.screen = "menu";
@@ -875,19 +1002,35 @@ function returnToHub() {
   gameHub.hidden = false;
   gameView.hidden = true;
   touchControls.hidden = true;
+  joystick.hidden = false;
   gameControls.hidden = true;
   pageTitle.textContent = "KoKo";
   pageTagline.textContent = "Kies een spel en duik meteen in het avontuur.";
   document.title = "KoKo — Spellen voor tussendoor";
   clearMovementInput();
   resizeGameCanvas();
+  const gameButton = document.querySelector(`[data-game="${returnTarget}"]`);
+  if (gameButton) {
+    gameButton.focus();
+  }
 }
 
 function startArcadeGame() {
   if (arcade.type === "meteor") {
     arcade.player = [WIDTH / 2, HEIGHT - 72];
-  } else {
+  } else if (arcade.type === "blaster") {
     arcade.player = [WIDTH / 2, HEIGHT - 54];
+  } else if (arcade.type === "lander") {
+    arcade.player = [WIDTH / 2, FIELD_TOP + 82];
+    arcade.velocity = [0, 0];
+    arcade.fuel = 100;
+  } else if (arcade.type === "snake") {
+    arcade.snake = createSnake();
+    arcade.snakeDirection = [1, 0];
+    arcade.snakeStepTime = 0;
+    arcade.collected = 0;
+    arcade.score = 0;
+    arcade.food = spawnSnakeFood(arcade.snake);
   }
   arcade.screen = "playing";
   clearMovementInput();
@@ -910,6 +1053,109 @@ function updateArcade(dt) {
   if (Math.hypot(joystickInput.x, joystickInput.y) > 0) {
     dx = joystickInput.x;
     dy = joystickInput.y;
+  }
+
+  if (arcade.type === "memory") {
+    arcade.flipTime = Math.max(0, arcade.flipTime - dt);
+    if (arcade.flipTime === 0 && arcade.flipped.length === 2) {
+      arcade.flipped.forEach((index) => {
+        arcade.cards[index].revealed = false;
+      });
+      arcade.flipped = [];
+    }
+    if (arcade.matchedPairs === 6) {
+      arcade.score = Math.max(
+        100,
+        1200 - arcade.moves * 45 - Math.floor(arcade.elapsed * 5),
+      );
+      finishArcadeGame("won");
+    }
+    return;
+  }
+
+  if (arcade.type === "lander") {
+    const thrusting = pressedKeys.has("up")
+      || pressedKeys.has("dash")
+      || dy < -0.25;
+    arcade.velocity[0] += dx * 115 * dt;
+    arcade.velocity[1] += 86 * dt;
+    arcade.velocity[0] *= Math.exp(-0.16 * dt);
+    if (thrusting && arcade.fuel > 0) {
+      arcade.velocity[1] -= 225 * dt;
+      arcade.fuel = Math.max(0, arcade.fuel - 24 * dt);
+    }
+    arcade.player[0] += arcade.velocity[0] * dt;
+    arcade.player[1] += arcade.velocity[1] * dt;
+    const padY = HEIGHT - 76;
+    if (arcade.player[1] < FIELD_TOP + 25) {
+      arcade.player[1] = FIELD_TOP + 25;
+      arcade.velocity[1] = Math.max(0, arcade.velocity[1]);
+    }
+    if (arcade.player[0] < 24 || arcade.player[0] > WIDTH - 24) {
+      finishArcadeGame("over");
+      return;
+    }
+    if (arcade.player[1] >= padY - 18) {
+      const onPad = Math.abs(arcade.player[0] - WIDTH / 2) < 82;
+      const landingSpeed = Math.hypot(...arcade.velocity);
+      if (onPad && landingSpeed <= 48) {
+        arcade.score = Math.max(100, 1200 - Math.floor(arcade.elapsed * 6));
+        finishArcadeGame("won");
+      } else {
+        finishArcadeGame("over");
+      }
+    }
+    return;
+  }
+
+  if (arcade.type === "snake") {
+    arcade.snakeStepTime -= dt;
+    let nextDirection = [0, 0];
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 0.25) {
+      nextDirection = [Math.sign(dx), 0];
+    } else if (Math.abs(dy) > 0.25) {
+      nextDirection = [0, Math.sign(dy)];
+    }
+    if (
+      (nextDirection[0] || nextDirection[1])
+      && nextDirection[0] !== -arcade.snakeDirection[0]
+      && nextDirection[1] !== -arcade.snakeDirection[1]
+    ) {
+      arcade.snakeDirection = nextDirection;
+    }
+    if (arcade.snakeStepTime <= 0) {
+      const head = arcade.snake[0];
+      const nextHead = {
+        x: head.x + arcade.snakeDirection[0] * 20,
+        y: head.y + arcade.snakeDirection[1] * 20,
+      };
+      const growing = nextHead.x === arcade.food.x && nextHead.y === arcade.food.y;
+      const bodyToCheck = growing ? arcade.snake : arcade.snake.slice(0, -1);
+      if (
+        nextHead.x < 20 || nextHead.x > WIDTH - 20
+        || nextHead.y < FIELD_TOP + 20 || nextHead.y > HEIGHT - 20
+        || bodyToCheck.some((segment) =>
+          segment.x === nextHead.x && segment.y === nextHead.y
+        )
+      ) {
+        finishArcadeGame("over");
+        return;
+      }
+      arcade.snake.unshift(nextHead);
+      if (growing) {
+        arcade.collected += 1;
+        arcade.score += 100;
+        arcade.food = spawnSnakeFood(arcade.snake);
+        if (arcade.collected >= arcade.targetStars) {
+          finishArcadeGame("won");
+          return;
+        }
+      } else {
+        arcade.snake.pop();
+      }
+      arcade.snakeStepTime = Math.max(0.075, 0.15 - arcade.elapsed * 0.0006);
+    }
+    return;
   }
 
   if (arcade.type === "meteor") {
@@ -1325,10 +1571,14 @@ function onCanvasClick(event) {
   const [x, y] = canvasPoint(event);
   const buttonLeft = (WIDTH - MENU_BUTTON_WIDTH) / 2;
   if (activeGame && activeGame !== "courier") {
-    if (
-      x >= buttonLeft && x <= buttonLeft + MENU_BUTTON_WIDTH
-      && y >= 430 && y <= 476
-    ) {
+    const playButtonClicked = x >= buttonLeft
+      && x <= buttonLeft + MENU_BUTTON_WIDTH
+      && y >= 430 && y <= 476;
+    if (arcade.type === "memory" && arcade.screen === "playing") {
+      revealMemoryCard(x, y);
+      return;
+    }
+    if (playButtonClicked) {
       if (arcade.screen === "ready") {
         startArcadeGame();
       } else if (["over", "won"].includes(arcade.screen)) {
@@ -1964,13 +2214,150 @@ function drawArcadeShip(x, y, color, angle = 0) {
   context.restore();
 }
 
+function drawLanderScene() {
+  const padY = HEIGHT - 76;
+  const padLeft = WIDTH / 2 - 72;
+  const padRight = WIDTH / 2 + 72;
+  context.fillStyle = "#29263b";
+  context.beginPath();
+  context.moveTo(0, padY + 20);
+  context.lineTo(padLeft - 16, padY + 20);
+  context.lineTo(padLeft, padY);
+  context.lineTo(padRight, padY);
+  context.lineTo(padRight + 18, padY + 18);
+  context.lineTo(WIDTH, padY + 18);
+  context.lineTo(WIDTH, HEIGHT);
+  context.lineTo(0, HEIGHT);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "#75e6d1";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(padLeft, padY);
+  context.lineTo(padRight, padY);
+  context.stroke();
+  drawText("LANDINGSZONE", WIDTH / 2, padY + 13, 9, "#a8fff0", "700");
+
+  const thrusting = pressedKeys.has("up")
+    || pressedKeys.has("dash")
+    || joystickInput.y < -0.25;
+  context.save();
+  context.translate(arcade.player[0], arcade.player[1]);
+  context.rotate(Math.max(-0.45, Math.min(0.45, arcade.velocity[0] / 180)));
+  if (thrusting && arcade.fuel > 0 && arcade.screen === "playing") {
+    context.beginPath();
+    context.moveTo(-7, 16);
+    context.lineTo(0, 35 + Math.random() * 7);
+    context.lineTo(7, 16);
+    context.closePath();
+    context.fillStyle = "#ffb45c";
+    context.shadowColor = "#ffb45c";
+    context.shadowBlur = 12;
+    context.fill();
+  }
+  context.fillStyle = "#d9e8ff";
+  context.strokeStyle = "#75e6d1";
+  context.lineWidth = 2;
+  context.shadowColor = "#75e6d1";
+  context.shadowBlur = 10;
+  context.beginPath();
+  context.moveTo(0, -19);
+  context.lineTo(15, 14);
+  context.lineTo(8, 11);
+  context.lineTo(6, 16);
+  context.lineTo(-6, 16);
+  context.lineTo(-8, 11);
+  context.lineTo(-15, 14);
+  context.closePath();
+  context.fill();
+  context.stroke();
+  context.restore();
+}
+
+function drawMemoryBoard() {
+  const cardWidth = 100;
+  const cardHeight = 100;
+  const gap = 14;
+  const left = (WIDTH - cardWidth * 4 - gap * 3) / 2;
+  const top = 160;
+  arcade.cards.forEach((card, index) => {
+    const column = index % 4;
+    const row = Math.floor(index / 4);
+    const x = left + column * (cardWidth + gap);
+    const y = top + row * (cardHeight + gap);
+    const revealed = card.revealed || card.matched;
+    roundedRect(
+      x,
+      y,
+      cardWidth,
+      cardHeight,
+      12,
+      card.matched ? "#17463f" : revealed ? "#29264d" : "#172239",
+      card.matched ? "#75e6d1" : revealed ? "#c8a9ff" : "#526481",
+    );
+    drawText(
+      revealed ? card.symbol : "✧",
+      x + cardWidth / 2,
+      y + cardHeight / 2,
+      revealed ? 34 : 29,
+      card.matched ? "#a8fff0" : revealed ? "#e5d4ff" : "#8293bd",
+      "700",
+    );
+  });
+}
+
+function drawSnakeScene() {
+  context.strokeStyle = "#8293bd18";
+  context.lineWidth = 1;
+  for (let x = 20; x < WIDTH; x += 40) {
+    context.beginPath();
+    context.moveTo(x, FIELD_TOP);
+    context.lineTo(x, HEIGHT);
+    context.stroke();
+  }
+  for (let y = FIELD_TOP + 20; y < HEIGHT; y += 40) {
+    context.beginPath();
+    context.moveTo(0, y);
+    context.lineTo(WIDTH, y);
+    context.stroke();
+  }
+  drawCrystal(arcade.food.x, arcade.food.y);
+  arcade.snake.forEach((segment, index) => {
+    roundedRect(
+      segment.x - 9,
+      segment.y - 9,
+      18,
+      18,
+      index === 0 ? 7 : 5,
+      index === 0 ? "#a8fff0" : "#39a98a",
+      "#d4fff7",
+    );
+    if (index === 0) {
+      context.fillStyle = "#10242b";
+      context.fillRect(segment.x + 2, segment.y - 4, 2, 2);
+      context.fillRect(segment.x + 2, segment.y + 2, 2, 2);
+    }
+  });
+}
+
 function drawArcadeGame() {
   drawStars();
   if (!arcade) {
     return;
   }
   const isMeteor = arcade.type === "meteor";
-  const accent = isMeteor ? "#ffb45c" : "#c084fc";
+  const isBlaster = arcade.type === "blaster";
+  const isLander = arcade.type === "lander";
+  const isMemory = arcade.type === "memory";
+  const isSnake = arcade.type === "snake";
+  const accents = {
+    meteor: "#ffb45c",
+    blaster: "#c084fc",
+    lander: "#ffb5bd",
+    memory: "#c8a9ff",
+    snake: "#75e6d1",
+  };
+  const accent = accents[arcade.type];
   context.fillStyle = "#10182b";
   context.fillRect(0, 0, WIDTH, FIELD_TOP);
   context.strokeStyle = "#273553";
@@ -1987,12 +2374,28 @@ function drawArcadeGame() {
       WIDTH / 2, 30, 13, "#f2d47b", "700",
     );
     drawText(`STERREN  ${arcade.collected}`, WIDTH / 2, 62, 10, "#aab5d0", "700");
-  } else {
+    drawText(`LEVENS ${arcade.lives}`, 25, 62, 10, "#ff718f", "700", "left");
+  } else if (isBlaster) {
     drawText(`BEST  ${arcadeBest.blaster}`, WIDTH / 2, 30, 11, "#aab5d0", "700");
     drawText("LEVENS", 25, 62, 10, "#aab5d0", "700", "left");
-  }
-  for (let index = 0; index < arcade.lives; index += 1) {
-    drawText("♥", isMeteor ? WIDTH - 28 - index * 23 : 88 + index * 22, 62, 15, "#ff718f", "700");
+    for (let index = 0; index < arcade.lives; index += 1) {
+      drawText("♥", 88 + index * 22, 62, 15, "#ff718f", "700");
+    }
+  } else if (isLander) {
+    drawText(`BEST  ${arcadeBest.lander}`, WIDTH - 25, 62, 10, "#aab5d0", "700", "right");
+    drawText("BRANDSTOF", 25, 62, 9, "#aab5d0", "700", "left");
+    roundedRect(96, 56, 106, 12, 4, "#202a40", "#526481");
+    roundedRect(
+      97, 57, 104 * arcade.fuel / 100, 10, 3,
+      arcade.fuel > 25 ? "#75e6d1" : "#ff718f",
+    );
+  } else if (isMemory) {
+    drawText(`ZETTEN  ${arcade.moves}`, WIDTH / 2, 30, 12, "#f3f5ff", "700");
+    drawText(`PAREN  ${arcade.matchedPairs} / 6`, WIDTH / 2, 62, 10, accent, "700");
+    drawText(`BEST  ${arcadeBest.memory}`, WIDTH - 25, 62, 10, "#aab5d0", "700", "right");
+  } else if (isSnake) {
+    drawText(`STOF  ${arcade.collected} / ${arcade.targetStars}`, WIDTH / 2, 30, 12, "#f2d47b", "700");
+    drawText(`BEST  ${arcadeBest.snake}`, WIDTH / 2, 62, 10, "#aab5d0", "700");
   }
 
   if (isMeteor) {
@@ -2020,7 +2423,7 @@ function drawArcadeGame() {
     for (const star of arcade.stars) {
       drawCrystal(star.x, star.y);
     }
-  } else {
+  } else if (isBlaster) {
     for (const shot of arcade.shots) {
       context.shadowColor = "#75e6d1";
       context.shadowBlur = 10;
@@ -2050,8 +2453,17 @@ function drawArcadeGame() {
       context.fillRect(enemy.x - 6, enemy.y - 2, 3, 3);
       context.fillRect(enemy.x + 3, enemy.y - 2, 3, 3);
     }
+  } else if (isLander) {
+    drawLanderScene();
+  } else if (isMemory) {
+    drawMemoryBoard();
+  } else if (isSnake) {
+    drawSnakeScene();
   }
-  if (!(arcade.invulnerable > 0 && Math.floor(arcade.invulnerable * 14) % 2)) {
+  if (
+    (isMeteor || isBlaster)
+    && !(arcade.invulnerable > 0 && Math.floor(arcade.invulnerable * 14) % 2)
+  ) {
     drawArcadeShip(
       arcade.player[0],
       arcade.player[1],
@@ -2061,20 +2473,29 @@ function drawArcadeGame() {
   }
 
   if (arcade.screen === "ready") {
-    drawOverlay(
-      GAME_INFO[arcade.type].title.toUpperCase(),
-      isMeteor
-        ? `Ontwijk 45 seconden • pak sterren voor extra punten\nWASD / pijltjes bewegen • SPATIE geeft een korte boost\nPersoonlijk record: ${arcadeBest.meteor}`
-        : "Beweeg met ← → of A / D • houd SPATIE ingedrukt om te vuren\nRaak drones voor 100 punten • laat er geen drie ontsnappen\nPersoonlijk record: " + arcadeBest.blaster,
-    );
+    const instructions = {
+      meteor: `Ontwijk 45 seconden • pak sterren voor extra punten\nWASD / pijltjes bewegen • SPATIE geeft een korte boost\nPersoonlijk record: ${arcadeBest.meteor}`,
+      blaster: `Beweeg met ← → of A / D • houd SPATIE ingedrukt om te vuren\nRaak drones voor 100 punten • laat er geen drie ontsnappen\nPersoonlijk record: ${arcadeBest.blaster}`,
+      lander: `← → sturen • houd ↑ of SPATIE vast voor stuwkracht\nLand zacht en recht op het verlichte platform\nPersoonlijk record: ${arcadeBest.lander}`,
+      memory: `Draai twee kaarten om en vind de zes sterrenparen\nOnthoud de symbolen • minder zetten leveren meer punten op\nPersoonlijk record: ${arcadeBest.memory}`,
+      snake: `Stuur met WASD / pijltjes of de joystick\nVerzamel 15 sterren • raak de rand of je staart niet\nPersoonlijk record: ${arcadeBest.snake}`,
+    };
+    drawOverlay(GAME_INFO[arcade.type].title.toUpperCase(), instructions[arcade.type]);
     drawButton(430, "START SPEL  (ENTER)");
   } else if (arcade.screen === "paused") {
     drawOverlay("PAUZE", "P • verder spelen\nESC • terug naar alle spellen");
   } else if (arcade.screen === "over" || arcade.screen === "won") {
+    const results = {
+      meteor: ["STORM OVERLEEFD!", "STORM VOORBIJ"],
+      blaster: ["DRONES VERSLAGEN!", "EINDE SPEL"],
+      lander: ["VEILIG GELAND!", "LANDER NEERGESTORT"],
+      memory: ["ALLE PAREN GEVONDEN!", "RUIMTEKAART COMPLEET"],
+      snake: ["STERRENROUTE VOLTOOID!", "SLANG BOTST"],
+    };
     const didWin = arcade.screen === "won";
     drawOverlay(
-      didWin ? "STORM OVERLEEFD!" : "EINDE SPEL",
-      `${isMeteor ? `Sterren ${arcade.collected} • ` : ""}Score ${getArcadeScore()} • Record ${arcadeBest[arcade.type]}\nENTER • opnieuw spelen`,
+      results[arcade.type][didWin ? 0 : 1],
+      `${isMemory ? `Zetten ${arcade.moves} • ` : ""}Score ${getArcadeScore()} • Record ${arcadeBest[arcade.type]}\nENTER • opnieuw spelen`,
     );
     drawButton(430, "OPNIEUW SPELEN  (ENTER)");
   }

@@ -8,7 +8,7 @@
 
 **[Speel KoKo](https://rubenverriest.github.io/KoKo/web/)**
 
-KoKo is een kleine spellenhal met drie gratis browsergames. De website is ook als webapp te installeren via Chrome. De spellen zijn gebouwd met HTML, CSS en JavaScript; er zijn geen JavaScript-packages of buildstappen nodig.
+KoKo is een kleine spellenhal met zes gratis browsergames. De website is ook als webapp te installeren via Chrome. De spellen zijn gebouwd met HTML, CSS en JavaScript; er zijn geen JavaScript-packages of buildstappen nodig.
 
 ## Inhoud
 
@@ -26,13 +26,16 @@ KoKo is een kleine spellenhal met drie gratis browsergames. De website is ook al
 - **Kosmische Koerier** — verzamel kristallen, ontwijk drones en bereik de portal. Speel steeds uitdagendere levels met dash en power-ups.
 - **Meteorenstorm** — ontwijk 45 seconden lang vallende meteoren, verzamel sterren en gebruik je boost op het juiste moment.
 - **Sterrenblaster** — beweeg en schiet drones uit de lucht voordat ze ontsnappen. Hoe langer je overleeft, hoe sneller de aanval.
+- **Maanlander** — gebruik beperkte stuwkracht om veilig en zacht op het maanplatform te landen.
+- **Sterrengeheugen** — vind zes paren sterrenkaarten in zo weinig mogelijk zetten.
+- **Kosmische Slang** — verzamel sterrenstof, groei en vermijd de rand en je eigen staart.
 
 ### Functies
 
 - Overzichtelijke spelkeuze met aparte spelkaarten en directe startknoppen.
 - Alle spellen werken met toetsenbord; op telefoons zijn joystick en actieknoppen beschikbaar.
 - Kosmische Koerier heeft drie lokale opslagplaatsen en een lokale top 10.
-- Meteorenstorm en Sterrenblaster bewaren persoonlijke records op het huidige apparaat.
+- Alle arcadegames bewaren persoonlijke records op het huidige apparaat.
 - Installeerbare PWA met offline terugval via een service worker.
 
 Opslagen, topscores en records worden alleen op het huidige apparaat bewaard. Scores worden niet online gedeeld.
@@ -45,6 +48,9 @@ Opslagen, topscores en records worden alleen op het huidige apparaat bewaard. Sc
 | Kosmische Koerier dashen | `Spatie` | **DASH** |
 | Meteorenstorm bewegen / boosten | `WASD` of pijltjestoetsen / `Spatie` | Joystick / **BOOST** |
 | Sterrenblaster bewegen / schieten | `A` / `D` of `←` / `→`; `Spatie` om te schieten | Joystick / **VUUR** |
+| Maanlander sturen / stuwen | `←` / `→`; `↑` of `Spatie` voor stuwkracht | Joystick / **STUW** |
+| Sterrengeheugen | Klik twee kaarten aan | Tik twee kaarten aan |
+| Kosmische Slang sturen | `WASD` of pijltjestoetsen | Joystick |
 | Pauzeren / doorgaan | `P` | **PAUZE** |
 | Terug naar alle spellen | `Esc` | **ALLE SPELLEN** |
 | Koerier opslaan | `S` vanuit pauze | **OPSLAAN** |

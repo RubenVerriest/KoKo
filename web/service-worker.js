@@ -1,12 +1,12 @@
 "use strict";
 
-const CACHE_NAME = "kosmische-koerier-v10";
+const CACHE_NAME = "kosmische-koerier-v13";
 const APP_SHELL = [
   "",
   "index.html",
-  "styles.css?v=10",
-  "game.js?v=10",
-  "manifest.json?v=10",
+  "styles.css?v=13",
+  "game.js?v=13",
+  "manifest.json?v=13",
   "privacy.html",
   "icons/icon.svg",
   "icons/icon-192.png",
